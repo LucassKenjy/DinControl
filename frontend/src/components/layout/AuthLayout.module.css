@@ -4,10 +4,15 @@
 ===================================================== */
 
 .auth {
+    position: relative;
     display: grid;
-    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-
+    grid-template-columns: minmax(0, 480px) minmax(0, 430px);
+    justify-content: center;
+    align-items: center;
+    gap: clamp(40px, 6vw, 96px);
     min-height: 100vh;
+    min-height: 100svh;
+    padding: 110px 32px 32px;
 }
 
 
@@ -15,24 +20,15 @@
    MARCA
 ===================================================== */
 
-.marca {
-    position: relative;
-
-    display: flex;
-    flex-direction: column;
-
-    padding: 48px clamp(32px, 5vw, 80px);
-
-    overflow: hidden;
-}
-
 .logo {
+    position: absolute;
+    top: 48px;
+    left: clamp(32px, 5vw, 80px);
     width: 210px;
 }
 
 .chamada {
     max-width: 480px;
-    margin-top: clamp(48px, 10vh, 120px);
 }
 
 .selo {
@@ -114,22 +110,12 @@
 }
 
 .mascote {
-    position: absolute;
-    right: clamp(16px, 2vw, 36px);
-    bottom: clamp(24px, 8vh, 80px);
-
-    width: clamp(260px, 26vw, 400px);
+    display: block;
+    width: min(100%, 310px);
+    margin: 12px auto 0;
 
     filter: drop-shadow(0 20px 40px rgba(0, 0, 0, 0.45));
     pointer-events: none;
-}
-
-@media (max-width: 1500px), (max-height: 840px) {
-    .mascote {
-        position: static;
-        align-self: flex-end;
-        margin-top: 16px;
-    }
 }
 
 
@@ -144,7 +130,6 @@
     justify-content: center;
     gap: 20px;
 
-    padding: 40px 24px;
 }
 
 .logo-celular {
@@ -260,6 +245,8 @@
 @media (max-width: 960px) {
     .auth {
         grid-template-columns: 1fr;
+        gap: 0;
+        padding: 0;
     }
 
     .marca {
@@ -268,7 +255,7 @@
 
     .painel {
         justify-content: flex-start;
-        padding-top: 40px;
+        padding: 40px 24px;
     }
 
     .logo-celular {

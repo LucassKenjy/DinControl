@@ -52,9 +52,9 @@ export function AuthLayout({ selo, titulo, destaque, texto, recursos = [], child
               ))}
             </ul>
           ) : null}
-        </div>
 
-        <img src="/assets/Coin.png" alt="" className={styles.mascote} />
+          <img src="/assets/Coin.png" alt="" className={styles.mascote} />
+        </div>
       </aside>
 
       <main className={styles.painel}>
