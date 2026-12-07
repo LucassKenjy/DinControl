@@ -9,7 +9,7 @@
     grid-template-columns: minmax(0, 480px) minmax(0, 430px);
     justify-content: center;
     align-items: center;
-    gap: clamp(40px, 6vw, 96px);
+    gap: clamp(56px, 7.5vw, 120px);
     min-height: 100vh;
     min-height: 100svh;
     padding: 110px 32px 32px;
@@ -112,7 +112,9 @@
 .mascote {
     display: block;
     width: min(100%, 310px);
-    margin: 12px auto 0;
+    margin: 12px 0 0;
+    /* Compensa a margem transparente do PNG para alinhar a arte aos ícones. */
+    margin-inline-start: -27px;
 
     filter: drop-shadow(0 20px 40px rgba(0, 0, 0, 0.45));
     pointer-events: none;
