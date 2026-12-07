@@ -10,7 +10,7 @@ export interface RecursoMarca {
 
 interface AuthLayoutProps {
   /** Selo curto acima da chamada ("Controle financeiro pessoal"). */
-  selo?: string
+  selo: string
   /** Primeira linha da chamada. */
   titulo: string
   /** Segunda linha, com o gradiente da marca. */
@@ -32,7 +32,7 @@ export function AuthLayout({ selo, titulo, destaque, texto, recursos = [], child
         <img src="/assets/Logo.png" alt="DinControl" className={styles.logo} />
 
         <div className={styles.chamada}>
-          {selo ? <span className={styles.selo}>{selo}</span> : null}
+          <span className={styles.selo}>{selo}</span>
 
           <h2 className={styles.titulo}>
             {titulo}
