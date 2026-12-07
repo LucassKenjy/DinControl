@@ -39,6 +39,11 @@
     color: #ff9aa6;
 }
 
+.saldo .alternar {
+    display: flex;
+    margin-top: 12px;
+}
+
 /* Saldos separados de VA/VR e vale-transporte/combustível */
 .beneficios {
     display: flex;
