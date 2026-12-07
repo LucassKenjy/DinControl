@@ -117,7 +117,10 @@ function possuiSequenciaNumerica(senha) {
 
 const TIPOS_TRANSACAO = ["ENTRADA", "SAIDA"];
 
-function validarDadosTransacao(tipo, valor, categoria) {
+// Saldos separados: conta, VA/VR e vale-transporte/combustível.
+const CARTEIRAS = ["DINHEIRO", "VA_VR", "TRANSPORTE"];
+
+function validarDadosTransacao(tipo, valor, categoria, carteira) {
     if (
         !tipo ||
         valor === undefined ||
@@ -138,6 +141,13 @@ function validarDadosTransacao(tipo, valor, categoria) {
 
     if (String(categoria).trim().length > 50) {
         return "Categoria inválida";
+    }
+
+    if (
+        carteira !== undefined &&
+        !CARTEIRAS.includes(carteira)
+    ) {
+        return "Saldo da transação inválido";
     }
 
     return null;
@@ -735,6 +745,104 @@ app.put(
 
 
 // =====================================================
+// COLUNA "carteira" (SALDOS DE VA/VR E VALE)
+//
+// Garante que a coluna exista antes das rotas de
+// transação, para o site não quebrar se o deploy chegar
+// antes de alguém rodar "npm run migrate". Mesmo SQL de
+// migrations/003_carteiras.sql. Roda uma vez por
+// processo; se falhar, tenta de novo na próxima requisição.
+// =====================================================
+
+const SQL_COLUNA_CARTEIRA = `
+    ALTER TABLE Transac
+        ADD COLUMN IF NOT EXISTS carteira VARCHAR(20) NOT NULL DEFAULT 'DINHEIRO';
+
+    DO $$
+    BEGIN
+        IF NOT EXISTS (
+            SELECT 1
+            FROM pg_constraint
+            WHERE conname = 'transac_carteira_check'
+        ) THEN
+            ALTER TABLE Transac
+                ADD CONSTRAINT transac_carteira_check
+                CHECK (carteira IN ('DINHEIRO', 'VA_VR', 'TRANSPORTE'));
+        END IF;
+    END
+    $$;
+`;
+
+let colunaCarteiraPronta = null;
+
+async function criarColunaCarteira() {
+    const existe =
+        await pool.query(
+            `
+            SELECT 1
+
+            FROM information_schema.columns
+
+            WHERE table_schema = current_schema()
+            AND table_name = 'transac'
+            AND column_name = 'carteira'
+            `
+        );
+
+    if (existe.rowCount > 0) {
+        return;
+    }
+
+    const cliente =
+        await pool.connect();
+
+    try {
+        await cliente.query("BEGIN");
+
+        // Evita duas instâncias alterando a tabela ao mesmo tempo
+        await cliente.query(
+            "SELECT pg_advisory_xact_lock(732001)"
+        );
+
+        await cliente.query(SQL_COLUNA_CARTEIRA);
+        await cliente.query("COMMIT");
+
+        console.log(
+            "Coluna carteira criada em Transac."
+        );
+
+    } catch (erro) {
+        await cliente.query("ROLLBACK").catch(() => {});
+        throw erro;
+
+    } finally {
+        cliente.release();
+    }
+}
+
+function garantirColunaCarteira(req, res, next) {
+    if (!colunaCarteiraPronta) {
+        colunaCarteiraPronta =
+            criarColunaCarteira().catch((erro) => {
+                colunaCarteiraPronta = null;
+
+                console.error(
+                    "Erro ao criar a coluna carteira:",
+                    erro
+                );
+            });
+    }
+
+    colunaCarteiraPronta.then(() => next());
+}
+
+app.use(
+    "/transactions",
+    garantirColunaCarteira
+);
+
+
+// =====================================================
 // BUSCAR TRANSAÇÕES DO USUÁRIO LOGADO
 // =====================================================
 
@@ -751,6 +859,7 @@ app.get(
                         t.tipo,
                         t.valor,
                         t.categoria,
+                        t.carteira,
                         t.data,
                         t.user_id,
                         t.parcelamento_id,
@@ -804,6 +913,7 @@ app.post(
                 tipo,
                 valor,
                 categoria,
+                carteira,
                 data
             } = req.body;
 
@@ -811,7 +921,8 @@ app.post(
                 validarDadosTransacao(
                     tipo,
                     valor,
-                    categoria
+                    categoria,
+                    carteira
                 );
 
             if (data !== undefined && (typeof data !== "string" ||
@@ -834,18 +945,20 @@ app.post(
                         tipo,
                         valor,
                         categoria,
+                        carteira,
                         data,
                         user_id
                     )
 
                     VALUES
-                    ($1, $2, $3, COALESCE($5, CURRENT_TIMESTAMP), $4)
+                    ($1, $2, $3, $6, COALESCE($5, CURRENT_TIMESTAMP), $4)
 
                     RETURNING
                         id,
                         tipo,
                         valor,
                         categoria,
+                        carteira,
                         data,
                         user_id
                     `,
@@ -854,7 +967,8 @@ app.post(
                         valor,
                         categoria,
                         req.usuarioId,
-                        data ?? null
+                        data ?? null,
+                        carteira ?? "DINHEIRO"
                     ]
                 );
 
@@ -897,14 +1011,16 @@ app.put(
             const {
                 tipo,
                 valor,
-                categoria
+                categoria,
+                carteira
             } = req.body;
 
             const erroValidacao =
                 validarDadosTransacao(
                     tipo,
                     valor,
-                    categoria
+                    categoria,
+                    carteira
                 );
 
             if (erroValidacao) {
@@ -921,7 +1037,8 @@ app.put(
                     SET
                         tipo = $1,
                         valor = $2,
-                        categoria = $3
+                        categoria = $3,
+                        carteira = COALESCE($6, carteira)
 
                     WHERE id = $4
                     AND user_id = $5
@@ -931,6 +1048,7 @@ app.put(
                         tipo,
                         valor,
                         categoria,
+                        carteira,
                         data,
                         user_id
                     `,
@@ -939,7 +1057,8 @@ app.put(
                         valor,
                         categoria,
                         id,
-                        req.usuarioId
+                        req.usuarioId,
+                        carteira ?? null
                     ]
                 );
 
@@ -1001,6 +1120,7 @@ app.delete(
                         tipo,
                         valor,
                         categoria,
+                        carteira,
                         user_id
                     `,
                     [

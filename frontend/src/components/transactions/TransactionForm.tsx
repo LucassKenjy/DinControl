@@ -7,7 +7,8 @@ import formStyles from './TransactionForm.module.css'
 import { CategorySelector } from './CategorySelector'
 import { CustomCategoryInput } from './CustomCategoryInput'
 import { CATEGORIAS_ENTRADA, CATEGORIAS_SAIDA, CATEGORIA_PERSONALIZADA } from '../../types/category'
-import type { TransactionType } from '../../types/transaction'
+import { CARTEIRAS } from '../../types/transaction'
+import type { Carteira, TransactionType } from '../../types/transaction'
 import { cadastrarTransacao } from '../../api/transactions'
 import { ApiError } from '../../api/client'
 
@@ -19,6 +20,7 @@ interface FormState {
   tipo: TransactionType
   valor: string
   categoria: string
+  carteira: Carteira
   data: string
   categoriaPersonalizada: string
 }
@@ -28,6 +30,7 @@ const ESTADO_INICIAL: FormState = {
   tipo: 'ENTRADA',
   valor: '',
   categoria: '',
+  carteira: 'DINHEIRO',
   categoriaPersonalizada: '',
 }
 
@@ -118,6 +121,7 @@ export function TransactionForm({ onTransactionCreated }: TransactionFormProps) 
         tipo: dados.tipo,
         valor: Number(dados.valor.trim()),
         categoria: categoriaResolvida(),
+        carteira: dados.carteira,
       })
 
       setMensagem('Transação cadastrada com sucesso!')
@@ -201,6 +205,25 @@ export function TransactionForm({ onTransactionCreated }: TransactionFormProps) 
                   onChange={(event) => atualizar('valor', event.target.value)}
                 />
               </div>
+            </div>
+
+            <div className="campo">
+              <label htmlFor="carteiraTransacao" className="campo__rotulo">
+                {dados.tipo === 'ENTRADA' ? 'Entrou em qual saldo?' : 'Saiu de qual saldo?'}
+              </label>
+
+              <select
+                id="carteiraTransacao"
+                className="entrada"
+                value={dados.carteira}
+                onChange={(event) => atualizar('carteira', event.target.value as Carteira)}
+              >
+                {CARTEIRAS.map((opcao) => (
+                  <option key={opcao.value} value={opcao.value}>
+                    {opcao.label}
+                  </option>
+                ))}
+              </select>
             </div>
 
             <div className="campo">

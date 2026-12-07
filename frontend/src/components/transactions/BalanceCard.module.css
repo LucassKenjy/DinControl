@@ -39,6 +39,36 @@
     color: #ff9aa6;
 }
 
+/* Saldos separados de VA/VR e vale-transporte/combustível */
+.beneficios {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+
+    margin: 18px 0 0;
+}
+
+.beneficio {
+    min-width: 132px;
+    padding: 8px 12px;
+
+    border-radius: var(--raio);
+    border: 1px solid rgba(234, 240, 255, 0.16);
+    background: rgba(4, 11, 31, 0.35);
+}
+
+.beneficio dt {
+    font-size: 12px;
+    color: rgba(234, 240, 255, 0.72);
+}
+
+.beneficio dd {
+    margin: 2px 0 0;
+
+    font-size: 16px;
+    font-weight: 700;
+}
+
 .mascote {
     position: absolute;
     right: 12px;

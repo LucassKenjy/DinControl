@@ -12,9 +12,10 @@ import { ExpenseChart } from '../../components/transactions/charts/ExpenseChart'
 import { InvestmentChart } from '../../components/transactions/charts/InvestmentChart'
 import { useAuth } from '../../context/AuthContext'
 import { buscarTransacoes } from '../../api/transactions'
-import { calcularTotais } from '../../utils/totals'
+import { calcularSaldosPorCarteira, calcularTotais } from '../../utils/totals'
 import { chaveData, formatarMoeda } from '../../utils/formatters'
 import { formatarCategoria } from '../../types/category'
+import { nomeCarteira } from '../../types/transaction'
 import type { Transaction } from '../../types/transaction'
 
 const QUANTIDADE_ULTIMAS = 5
@@ -86,7 +87,14 @@ export function PrincipalPage() {
   }, [carregarDashboard])
 
   const { entradas, saidas, investimentos } = calcularTotais(filtradas)
-  const saldo = entradas - saidas
+  // Os saldos são gerais: consideram todas as transações, não só as do mês de referência.
+  // Conta, VA/VR e vale-transporte/combustível ficam separados.
+  const saldos = useMemo(() => calcularSaldosPorCarteira(transacoes), [transacoes])
+  const usaBeneficio = (carteira: 'VA_VR' | 'TRANSPORTE') =>
+    transacoes.some((transacao) => transacao.carteira === carteira)
+  const beneficios = (['VA_VR', 'TRANSPORTE'] as const)
+    .filter(usaBeneficio)
+    .map((carteira) => ({ rotulo: nomeCarteira(carteira), valor: saldos[carteira] }))
 
   const ultimas = useMemo(
     () =>
@@ -126,7 +134,12 @@ export function PrincipalPage() {
           <p aria-live="polite">Resumo de {periodo}</p>
         </section>
         <div className={styles.grade}>
-          <BalanceCard className={styles['area-saldo']} saldo={saldo} negativo={saidas > entradas} />
+          <BalanceCard
+            className={styles['area-saldo']}
+            saldo={saldos.DINHEIRO}
+            negativo={saldos.DINHEIRO < 0}
+            beneficios={beneficios}
+          />
 
           <section className={styles['area-resumo']} aria-label="Entrada e saída">
             <Indicador id="totalEntrada" rotulo="Entradas" valor={entradas} icone="seta-entrada" variante="entrada" />
@@ -223,6 +236,9 @@ export function PrincipalPage() {
                             hour: '2-digit',
                             minute: '2-digit',
                           })}
+                          {transacao.carteira && transacao.carteira !== 'DINHEIRO'
+                            ? ` · ${nomeCarteira(transacao.carteira)}`
+                            : null}
                         </p>
                       </div>
 
