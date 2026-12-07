@@ -26,6 +26,7 @@ const SIMPLE_API_ROUTES = [
   '/logout',
   '/me',
   '/transactions',
+  '/installments',
   '/forgot-password',
   '/lists',
   '/list-items',

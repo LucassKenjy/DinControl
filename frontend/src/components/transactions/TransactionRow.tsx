@@ -17,6 +17,9 @@ export function TransactionRow({ styles, transacao, onDeleted }: TransactionRowP
   const variante = entrada ? 'entrada' : 'saida'
   const categoria = formatarCategoria(transacao.categoria)
   const valor = `${sinal} ${formatarMoeda(transacao.valor)}`
+  const parcela = transacao.parcelamento_id && transacao.numero_parcela
+    ? `Parcela ${transacao.numero_parcela}/${transacao.quantidade_parcelas} · ${transacao.parcelamento_descricao}`
+    : null
 
   return (
     <div className={styles['linha-historico']}>
@@ -26,6 +29,7 @@ export function TransactionRow({ styles, transacao, onDeleted }: TransactionRowP
         </span>
         <span className={styles['texto-categoria']}>
           <span className={styles['nome-categoria']}>{categoria}</span>
+          {parcela ? <span className={styles.parcela}>{parcela}</span> : null}
           {transacao.carteira && transacao.carteira !== 'DINHEIRO' ? (
             <span className={`selo ${styles['selo-carteira']}`}>{nomeCarteira(transacao.carteira)}</span>
           ) : null}
@@ -46,7 +50,7 @@ export function TransactionRow({ styles, transacao, onDeleted }: TransactionRowP
       <DeleteTransactionButton
         className={styles['botao-excluir-transacao']}
         transactionId={transacao.id}
-        descricao={`${categoria}: ${valor}.`}
+        descricao={parcela ? `${parcela}: ${valor}. As outras parcelas continuam registradas.` : `${categoria}: ${valor}.`}
         onDeleted={onDeleted}
       />
     </div>

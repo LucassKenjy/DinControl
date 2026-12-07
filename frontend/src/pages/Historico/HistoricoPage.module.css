@@ -149,29 +149,37 @@
     font-weight: 500;
 }
 
-.nome-categoria {
+.texto-categoria {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+
+    min-width: 0;
+}
+
+.texto-categoria > * {
+    max-width: 100%;
+}
+
+.nome-categoria,
+.parcela {
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
 }
 
-/* Nome da categoria com a etiqueta do vale logo abaixo */
-.texto-categoria {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 4px;
-
-    min-width: 0;
-}
-
-.texto-categoria .nome-categoria {
-    max-width: 100%;
+/* "Parcela 3/12 · Geladeira" abaixo da categoria */
+.parcela {
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--texto-fraco);
 }
 
 /* Etiqueta de VA/VR ou vale-transporte/combustível */
 .selo-carteira {
     height: 20px;
+    margin-top: 2px;
     padding: 0 8px;
 
     font-size: 11px;
