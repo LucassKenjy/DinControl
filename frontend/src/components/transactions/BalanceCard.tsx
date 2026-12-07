@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import styles from './BalanceCard.module.css'
 import { Icone } from '../ui/Icone'
 import { formatarMoeda } from '../../utils/formatters'
@@ -8,38 +9,48 @@ export interface SaldoBeneficio {
 }
 
 interface BalanceCardProps {
-  /** Saldo da conta / dinheiro no mês de referência. */
-  saldo: number
-  /** Mês de referência por extenso, ex.: "dezembro de 2026". */
-  periodo?: string
-  /** Saldo da conta abaixo de zero. */
-  negativo: boolean
+  saldoGeral: number
+  saldoDoMes: number
+  periodo: string
   /** Saldos acumulados dos benefícios (VA/VR, vale-combustível...). */
   beneficios?: SaldoBeneficio[]
   className?: string
 }
 
-/** Destaque do saldo do mês em conta, com o mascote do DinControl. */
-export function BalanceCard({ saldo, periodo, negativo, beneficios = [], className }: BalanceCardProps) {
+export function BalanceCard({ saldoGeral, saldoDoMes, periodo, beneficios = [], className }: BalanceCardProps) {
+  const [mostrarMes, setMostrarMes] = useState(false)
+  const saldo = mostrarMes ? saldoDoMes : saldoGeral
+  const negativo = saldo < 0
+
   return (
     <section className={['cartao', styles.saldo, className].filter(Boolean).join(' ')}>
       <div className={styles.info}>
-        <div className={styles.rotulo}>
-          <Icone nome="carteira" />
-          {periodo ? `Saldo em conta · ${periodo}` : 'Saldo em conta'}
+        <div aria-live="polite" aria-atomic="true">
+          <div className={styles.rotulo}>
+            <Icone nome="carteira" />
+            {mostrarMes ? `Saldo do mês · ${periodo}` : 'Saldo geral em conta'}
+          </div>
+
+          <div
+            className={[styles.valor, negativo && styles.negativo, 'numero'].filter(Boolean).join(' ')}
+            id="valorSaldo"
+          >
+            {formatarMoeda(saldo)}
+          </div>
+
+          <span className={`selo ${negativo ? 'selo--saida' : 'selo--entrada'}`} id="indicadorSaldo">
+            <span className="ponto" />
+            {saldo === 0 ? 'Saldo zerado' : negativo ? 'Saídas acima das entradas' : 'Entradas acima das saídas'}
+          </span>
         </div>
 
-        <div
-          className={[styles.valor, saldo < 0 && styles.negativo, 'numero'].filter(Boolean).join(' ')}
-          id="valorSaldo"
+        <button
+          type="button"
+          className={`botao botao--secundario botao--sm ${styles.alternar}`}
+          onClick={() => setMostrarMes(!mostrarMes)}
         >
-          {formatarMoeda(saldo)}
-        </div>
-
-        <span className={`selo ${negativo ? 'selo--saida' : 'selo--entrada'}`} id="indicadorSaldo">
-          <span className="ponto" />
-          {negativo ? 'Saídas acima das entradas' : 'Entradas acima das saídas'}
-        </span>
+          {mostrarMes ? 'Ver saldo geral' : 'Ver saldo do mês'}
+        </button>
 
         {beneficios.length > 0 ? (
           <dl className={styles.beneficios} aria-label="Saldos de benefícios">

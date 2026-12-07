@@ -100,9 +100,12 @@ export function PrincipalPage() {
   }, [carregarDashboard])
 
   const { entradas, saidas, investimentos } = calcularTotais(filtradas)
-  // Conta: só o mês de referência (entradas menos saídas do mês).
-  // VA/VR e vale: saldo acumulado de todas as datas, porque o vale que sobra continua no cartão.
   const saldos = useMemo(() => calcularSaldosPorCarteira(transacoes), [transacoes])
+  const hoje = chaveData(new Date())
+  const saldoGeral = useMemo(
+    () => calcularSaldosPorCarteira(transacoes.filter((transacao) => chaveData(transacao.data) <= hoje)).DINHEIRO,
+    [transacoes, hoje],
+  )
   const saldoDoMes = useMemo(() => calcularSaldosPorCarteira(filtradas).DINHEIRO, [filtradas])
   // Previsão sempre do mês que vem (a partir de hoje), não do mês de referência
   const previsao = useMemo(
@@ -155,9 +158,9 @@ export function PrincipalPage() {
         <div className={styles.grade}>
           <BalanceCard
             className={styles['area-saldo']}
-            saldo={saldoDoMes}
+            saldoGeral={saldoGeral}
+            saldoDoMes={saldoDoMes}
             periodo={periodo}
-            negativo={saldoDoMes < 0}
             beneficios={beneficios}
           />
 
