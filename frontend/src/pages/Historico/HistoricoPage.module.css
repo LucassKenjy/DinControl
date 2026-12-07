@@ -149,10 +149,25 @@
     font-weight: 500;
 }
 
-.nome-categoria {
+.texto-categoria {
+    display: flex;
+    flex-direction: column;
+
+    min-width: 0;
+}
+
+.nome-categoria,
+.parcela {
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
+}
+
+/* "Parcela 3/12 · Geladeira" abaixo da categoria */
+.parcela {
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--texto-fraco);
 }
 
 .icone {

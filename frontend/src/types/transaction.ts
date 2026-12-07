@@ -13,6 +13,11 @@ export interface Transaction {
   categoria: string
   data: string
   user_id: number
+  /** Preenchidos quando a saída é uma parcela de uma compra parcelada. */
+  parcelamento_id?: number | null
+  numero_parcela?: number | null
+  parcelamento_descricao?: string | null
+  quantidade_parcelas?: number | null
 }
 
 export interface NewTransactionPayload {

@@ -211,7 +211,11 @@ export function PrincipalPage() {
                       </span>
 
                       <div className={styles['lista-texto']}>
-                        <p className={styles['lista-categoria']}>{formatarCategoria(transacao.categoria)}</p>
+                        <p className={styles['lista-categoria']}>
+                          {transacao.parcelamento_id && transacao.numero_parcela
+                            ? `${transacao.parcelamento_descricao} · ${transacao.numero_parcela}/${transacao.quantidade_parcelas}`
+                            : formatarCategoria(transacao.categoria)}
+                        </p>
                         <p className={styles['lista-data']}>
                           {new Date(transacao.data).toLocaleString('pt-BR', {
                             day: '2-digit',
