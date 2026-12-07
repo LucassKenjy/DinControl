@@ -1,0 +1,34 @@
+# Mantém o banco do Supabase ativo.
+#
+# No plano gratuito, o Supabase pausa o projeto depois de 7 dias sem
+# atividade. A cada 2 dias este workflow chama a rota /health do site
+# em produção, que faz uma consulta leve ao banco.
+#
+# Se a chamada falhar (por exemplo, com o projeto já pausado), o
+# workflow falha e o GitHub avisa por e-mail.
+
+name: Manter banco ativo
+
+on:
+  schedule:
+    - cron: "0 12 */2 * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Consulta o banco pela rota /health
+        run: |
+          resposta=$(curl --silent --show-error --fail \
+            --retry 3 --retry-delay 20 --retry-all-errors \
+            --max-time 30 \
+            https://din-control.vercel.app/health)
+
+          echo "Resposta: $resposta"
+
+          echo "$resposta" | grep -q '"status":"ok"'
