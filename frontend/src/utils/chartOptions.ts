@@ -10,7 +10,7 @@ export const CORES_GRAFICO = {
 }
 
 export function calcularLimiteMaximo(valores: number[]): number {
-  const maiorValor = Math.max(...valores)
+  const maiorValor = Math.max(0, ...valores)
 
   if (maiorValor === 0) {
     return 5000

@@ -7,7 +7,17 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const cookieParser = require("cookie-parser");
 const path = require("path");
+const { readFile } = require("fs/promises");
 const app = express();
+const pastaFrontend = path.join(__dirname, "..", "frontend", "dist");
+
+async function servirFrontend(req, res) {
+    // O HTML referencia arquivos com hash que mudam a cada build.
+    // res.send gera o ETag pelo conteúdo, em vez do tamanho e da data do arquivo.
+    const html = await readFile(path.join(pastaFrontend, "index.html"));
+    res.set("Cache-Control", "no-store");
+    res.type("html").send(html);
+}
 
 
 // =====================================================
@@ -25,11 +35,12 @@ const TEMPO_COOKIE = 7 * 24 * 60 * 60 * 1000;
 
 app.use(express.json());
 app.use(cookieParser());
-app.use(
-    express.static(
-        path.join(__dirname, "..", "frontend", "dist")
-    )
-);
+app.get(["/", "/index.html"], servirFrontend);
+app.use(express.static(pastaFrontend, { index: false }));
+app.use("/assets", (req, res) => {
+    res.set("Cache-Control", "no-store");
+    res.status(404).type("text").send("Arquivo não encontrado.");
+});
 
 
 // =====================================================
@@ -4230,17 +4241,7 @@ app.get("/health", async (req, res) => {
 
 app.get(
     /^(?!\/(me|transactions|installments|recurring-incomes|lists|list-items|notes|health)(\/|$)).*/,
-    (req, res) => {
-        res.sendFile(
-            path.join(
-                __dirname,
-                "..",
-                "frontend",
-                "dist",
-                "index.html"
-            )
-        );
-    }
+    servirFrontend
 );
 
 

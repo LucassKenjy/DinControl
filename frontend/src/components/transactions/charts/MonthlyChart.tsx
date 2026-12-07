@@ -3,37 +3,17 @@ import type { ChartConfiguration } from 'chart.js'
 import { Chart } from '../../../utils/chartSetup'
 import type { Transaction } from '../../../types/transaction'
 import { calcularLimiteMaximo, CORES_GRAFICO, opcoesBarras } from '../../../utils/chartOptions'
-import { chaveData } from '../../../utils/formatters'
+import { agruparPeriodosDoGrafico } from './chartPeriods'
 
-function obterMovimentacaoMensal(transacoes: Transaction[], mes: string) {
-  const entradas = Array(new Date(Number(mes.slice(0, 4)), Number(mes.slice(5)), 0).getDate()).fill(0)
-  const saidas = Array(new Date(Number(mes.slice(0, 4)), Number(mes.slice(5)), 0).getDate()).fill(0)
-
-  transacoes.forEach((transacao) => {
-    const data = new Date(transacao.data)
-
-    if (chaveData(data).slice(0, 7) !== mes) {
-      return
-    }
-
-    const dia = data.getDate() - 1
-    const valor = Number(transacao.valor) || 0
-
-    if (transacao.tipo === 'ENTRADA') {
-      entradas[dia] += valor
-    }
-
-    if (transacao.tipo === 'SAIDA') {
-      saidas[dia] += valor
-    }
-  })
-
-  return { entradas, saidas }
+function somarMovimentacao(transacoes: Transaction[], tipo: Transaction['tipo']): number {
+  return transacoes.reduce((soma, transacao) => (
+    transacao.tipo === tipo ? soma + (Number(transacao.valor) || 0) : soma
+  ), 0)
 }
 
 interface MonthlyChartProps {
   transacoes: Transaction[]
-  mes: string
+  mes?: string
 }
 
 export function MonthlyChart({ transacoes, mes }: MonthlyChartProps) {
@@ -49,13 +29,15 @@ export function MonthlyChart({ transacoes, mes }: MonthlyChartProps) {
 
     chartRef.current?.destroy()
 
-    const { entradas, saidas } = obterMovimentacaoMensal(transacoes, mes)
+    const periodos = agruparPeriodosDoGrafico(transacoes, mes)
+    const entradas = periodos.map((periodo) => somarMovimentacao(periodo.transacoes, 'ENTRADA'))
+    const saidas = periodos.map((periodo) => somarMovimentacao(periodo.transacoes, 'SAIDA'))
     const limiteMaximo = calcularLimiteMaximo([...entradas, ...saidas])
 
     const config: ChartConfiguration<'bar'> = {
       type: 'bar',
       data: {
-        labels: Array.from({ length: new Date(Number(mes.slice(0, 4)), Number(mes.slice(5)), 0).getDate() }, (_, i) => String(i + 1)),
+        labels: periodos.map((periodo) => periodo.rotulo),
         datasets: [
           {
             label: 'Entrada',
@@ -89,7 +71,7 @@ export function MonthlyChart({ transacoes, mes }: MonthlyChartProps) {
       id="graficoMensal"
       ref={canvasRef}
       role="img"
-      aria-label="Gráfico de entradas e saídas por dia do mês selecionado"
+      aria-label={mes ? 'Gráfico de entradas e saídas por dia' : 'Gráfico de entradas e saídas por mês, no histórico geral'}
     />
   )
 }

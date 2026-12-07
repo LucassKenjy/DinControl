@@ -25,6 +25,21 @@ import type { Transaction } from '../../types/transaction'
 
 const QUANTIDADE_ULTIMAS = 5
 
+type Grafico = 'movimentacao' | 'saidas' | 'investimentos'
+
+interface AlternarPeriodoProps {
+  geral: boolean
+  onClick: () => void
+}
+
+function AlternarPeriodo({ geral, onClick }: AlternarPeriodoProps) {
+  return (
+    <button type="button" className="botao botao--secundario botao--sm" onClick={onClick}>
+      {geral ? 'Ver mês' : 'Ver geral'}
+    </button>
+  )
+}
+
 function primeiroNome(nome: string | undefined): string {
   return String(nome || '').trim().split(/\s+/)[0] || ''
 }
@@ -70,6 +85,11 @@ export function PrincipalPage() {
   const [transacoes, setTransacoes] = useState<Transaction[]>([])
   const [regras, setRegras] = useState<RecurringIncome[]>([])
   const [mes, setMes] = useState(() => chaveData(new Date()).slice(0, 7))
+  const [graficosGerais, setGraficosGerais] = useState<Record<Grafico, boolean>>({
+    movimentacao: false,
+    saidas: false,
+    investimentos: false,
+  })
   const filtradas = useMemo(() => transacoes.filter((t) => chaveData(t.data).slice(0, 7) === mes), [transacoes, mes])
   const periodo = new Date(`${mes}-01T12:00:00`).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })
   const [carregando, setCarregando] = useState(true)
@@ -100,10 +120,15 @@ export function PrincipalPage() {
   const { entradas, saidas, investimentos } = calcularTotais(filtradas)
   const saldos = useMemo(() => calcularSaldosPorCarteira(transacoes), [transacoes])
   const hoje = chaveData(new Date())
-  const saldoGeral = useMemo(
-    () => calcularSaldosPorCarteira(transacoes.filter((transacao) => chaveData(transacao.data) <= hoje)).DINHEIRO,
+  const historicoAteHoje = useMemo(
+    () => transacoes.filter((transacao) => chaveData(transacao.data) <= hoje),
     [transacoes, hoje],
   )
+  const saldoGeral = useMemo(() => calcularSaldosPorCarteira(historicoAteHoje).DINHEIRO, [historicoAteHoje])
+
+  function alternarGrafico(grafico: Grafico) {
+    setGraficosGerais((gerais) => ({ ...gerais, [grafico]: !gerais[grafico] }))
+  }
   const saldoDoMes = useMemo(() => calcularSaldosPorCarteira(filtradas).DINHEIRO, [filtradas])
   // Previsão sempre do mês que vem (a partir de hoje), não do mês de referência
   const previsao = useMemo(
@@ -164,12 +189,13 @@ export function PrincipalPage() {
           </section>
 
           <section className={`cartao ${styles['area-mensal']}`}>
-            <div className="cartao__cabecalho">
+            <div className={`cartao__cabecalho ${styles.cabecalhoGrafico}`}>
               <div>
-                <h2 className="cartao__titulo">Gráfico mensal</h2>
-                <p className="cartao__descricao desktop-apenas">Entradas e saídas por dia · {periodo}</p>
+                <h2 className="cartao__titulo">{graficosGerais.movimentacao ? 'Movimentação geral' : 'Gráfico mensal'}</h2>
+                <p className="cartao__descricao desktop-apenas">{graficosGerais.movimentacao ? 'Por mês · histórico até hoje' : `Entradas e saídas por dia · ${periodo}`}</p>
               </div>
 
+              <AlternarPeriodo geral={graficosGerais.movimentacao} onClick={() => alternarGrafico('movimentacao')} />
               <div className={styles.legenda}>
                 <span><span className="ponto texto-entrada" />Entrada</span>
                 <span><span className="ponto texto-saida" />Saída</span>
@@ -177,31 +203,33 @@ export function PrincipalPage() {
             </div>
 
             <div className={styles.barras}>
-              <MonthlyChart transacoes={filtradas} mes={mes} />
+              <MonthlyChart transacoes={graficosGerais.movimentacao ? historicoAteHoje : filtradas} mes={graficosGerais.movimentacao ? undefined : mes} />
             </div>
           </section>
 
           <section className={`cartao ${styles['area-saida']}`}>
-            <div className="cartao__cabecalho">
+            <div className={`cartao__cabecalho ${styles.cabecalhoGrafico}`}>
               <div>
-                <h2 className="cartao__titulo">Gráfico de saída</h2>
-                <p className="cartao__descricao desktop-apenas">Gastos por categoria · {periodo}</p>
+                <h2 className="cartao__titulo">{graficosGerais.saidas ? 'Saídas gerais' : 'Gráfico de saída'}</h2>
+                <p className="cartao__descricao desktop-apenas">{graficosGerais.saidas ? 'Gastos por categoria · histórico até hoje' : `Gastos por categoria · ${periodo}`}</p>
               </div>
+              <AlternarPeriodo geral={graficosGerais.saidas} onClick={() => alternarGrafico('saidas')} />
             </div>
 
-            <ExpenseChart transacoes={filtradas} />
+            <ExpenseChart transacoes={graficosGerais.saidas ? historicoAteHoje : filtradas} />
           </section>
 
           <section className={`cartao ${styles['area-investimento']}`}>
-            <div className="cartao__cabecalho">
+            <div className={`cartao__cabecalho ${styles.cabecalhoGrafico}`}>
               <div>
-                <h2 className="cartao__titulo">Investimento</h2>
-                <p className="cartao__descricao desktop-apenas">Valor investido por dia · {periodo}</p>
+                <h2 className="cartao__titulo">{graficosGerais.investimentos ? 'Investimentos gerais' : 'Investimento'}</h2>
+                <p className="cartao__descricao desktop-apenas">{graficosGerais.investimentos ? 'Por mês · histórico até hoje' : `Valor investido por dia · ${periodo}`}</p>
               </div>
+              <AlternarPeriodo geral={graficosGerais.investimentos} onClick={() => alternarGrafico('investimentos')} />
             </div>
 
             <div className={styles.barras}>
-              <InvestmentChart transacoes={filtradas} mes={mes} />
+              <InvestmentChart transacoes={graficosGerais.investimentos ? historicoAteHoje : filtradas} mes={graficosGerais.investimentos ? undefined : mes} />
             </div>
           </section>
 

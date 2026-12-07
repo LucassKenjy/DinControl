@@ -4,32 +4,11 @@ import { Chart } from '../../../utils/chartSetup'
 import type { Transaction } from '../../../types/transaction'
 import { normalizarTexto } from '../../../utils/formatters'
 import { calcularLimiteMaximo, CORES_GRAFICO, opcoesBarras } from '../../../utils/chartOptions'
-import { chaveData } from '../../../utils/formatters'
-
-function obterInvestimentosMensais(transacoes: Transaction[], mes: string): number[] {
-  const investimentos = Array(new Date(Number(mes.slice(0, 4)), Number(mes.slice(5)), 0).getDate()).fill(0)
-
-  transacoes.forEach((transacao) => {
-    if (normalizarTexto(transacao.categoria) !== 'investimento') {
-      return
-    }
-
-    const data = new Date(transacao.data)
-    const valor = Number(transacao.valor)
-
-    if (chaveData(data).slice(0, 7) !== mes || isNaN(valor)) {
-      return
-    }
-
-    investimentos[data.getDate() - 1] += valor
-  })
-
-  return investimentos
-}
+import { agruparPeriodosDoGrafico } from './chartPeriods'
 
 interface InvestmentChartProps {
   transacoes: Transaction[]
-  mes: string
+  mes?: string
 }
 
 export function InvestmentChart({ transacoes, mes }: InvestmentChartProps) {
@@ -45,13 +24,17 @@ export function InvestmentChart({ transacoes, mes }: InvestmentChartProps) {
 
     chartRef.current?.destroy()
 
-    const investimentos = obterInvestimentosMensais(transacoes, mes)
+    const aportes = transacoes.filter((transacao) => normalizarTexto(transacao.categoria) === 'investimento')
+    const periodos = agruparPeriodosDoGrafico(aportes, mes)
+    const investimentos = periodos.map((periodo) => periodo.transacoes.reduce(
+      (soma, transacao) => soma + (Number(transacao.valor) || 0), 0,
+    ))
     const limiteMaximo = calcularLimiteMaximo(investimentos)
 
     const config: ChartConfiguration<'bar'> = {
       type: 'bar',
       data: {
-        labels: Array.from({ length: new Date(Number(mes.slice(0, 4)), Number(mes.slice(5)), 0).getDate() }, (_, i) => String(i + 1)),
+        labels: periodos.map((periodo) => periodo.rotulo),
         datasets: [
           {
             label: 'Investimento',
@@ -79,7 +62,7 @@ export function InvestmentChart({ transacoes, mes }: InvestmentChartProps) {
       id="graficoInvestimento"
       ref={canvasRef}
       role="img"
-      aria-label="Gráfico de investimentos por dia do mês selecionado"
+      aria-label={mes ? 'Gráfico de investimentos por dia' : 'Gráfico de investimentos por mês, no histórico geral'}
     />
   )
 }
