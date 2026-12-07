@@ -3217,6 +3217,46 @@ app.post(
 
 
 // =====================================================
+// HEALTH CHECK
+// =====================================================
+//
+// Faz uma consulta leve ao banco e responde só o status, sem
+// nenhum dado. É chamada periodicamente pelo workflow
+// .github/workflows/manter-banco-ativo.yml para que o projeto
+// do Supabase (plano gratuito) não seja pausado por inatividade.
+
+app.get("/health", async (req, res) => {
+    res.set("Cache-Control", "no-store");
+
+    try {
+        await pool.query(
+            `
+            SELECT 1
+
+            FROM Users
+
+            LIMIT 1
+            `
+        );
+
+        return res.json({
+            status: "ok"
+        });
+
+    } catch (erro) {
+        console.error(
+            "Erro no health check:",
+            erro
+        );
+
+        return res.status(503).json({
+            status: "erro"
+        });
+    }
+});
+
+
+// =====================================================
 // SPA FALLBACK (React Router)
 // =====================================================
 //
@@ -3224,8 +3264,8 @@ app.post(
 // das rotas de API acima serve o index.html do build do React,
 // que assume o roteamento no cliente (inclusive "/").
 //
-// Só "/me", "/transactions", "/installments", "/lists", "/list-items"
-// e "/notes" precisam ficar de fora: são as únicas rotas de API que
+// Só "/me", "/transactions", "/installments", "/lists", "/list-items",
+// "/notes" e "/health" precisam ficar de fora: são as únicas rotas de API que
 // respondem a GET. As demais (/users, /login, /logout, /forgot-password/*) só
 // existem como POST, então um GET nesses mesmos caminhos é sempre
 // navegação de página.
@@ -3234,7 +3274,7 @@ app.post(
 // /saidas), então não colidem com as rotas de API acima.
 
 app.get(
-    /^(?!\/(me|transactions|installments|lists|list-items|notes)(\/|$)).*/,
+    /^(?!\/(me|transactions|installments|lists|list-items|notes|health)(\/|$)).*/,
     (req, res) => {
         res.sendFile(
             path.join(
