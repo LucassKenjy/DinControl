@@ -33,6 +33,9 @@ export interface Transaction {
   numero_parcela?: number | null
   parcelamento_descricao?: string | null
   quantidade_parcelas?: number | null
+  /** Preenchido quando a entrada foi criada por uma entrada automática. */
+  entrada_automatica_id?: number | null
+  entrada_automatica_descricao?: string | null
 }
 
 export interface NewTransactionPayload {

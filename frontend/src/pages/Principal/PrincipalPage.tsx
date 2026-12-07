@@ -87,9 +87,10 @@ export function PrincipalPage() {
   }, [carregarDashboard])
 
   const { entradas, saidas, investimentos } = calcularTotais(filtradas)
-  // Os saldos são gerais: consideram todas as transações, não só as do mês de referência.
-  // Conta, VA/VR e vale-transporte/combustível ficam separados.
+  // Conta: só o mês de referência (entradas menos saídas do mês).
+  // VA/VR e vale: saldo acumulado de todas as datas, porque o vale que sobra continua no cartão.
   const saldos = useMemo(() => calcularSaldosPorCarteira(transacoes), [transacoes])
+  const saldoDoMes = useMemo(() => calcularSaldosPorCarteira(filtradas).DINHEIRO, [filtradas])
   const usaBeneficio = (carteira: 'VA_VR' | 'TRANSPORTE') =>
     transacoes.some((transacao) => transacao.carteira === carteira)
   const beneficios = (['VA_VR', 'TRANSPORTE'] as const)
@@ -136,8 +137,9 @@ export function PrincipalPage() {
         <div className={styles.grade}>
           <BalanceCard
             className={styles['area-saldo']}
-            saldo={saldos.DINHEIRO}
-            negativo={saldos.DINHEIRO < 0}
+            saldo={saldoDoMes}
+            periodo={periodo}
+            negativo={saldoDoMes < 0}
             beneficios={beneficios}
           />
 
