@@ -145,24 +145,29 @@ export function PrincipalPage() {
         subtitulo={`${dataDeHoje()} · Resumo das suas finanças`}
         acoes={<TransactionForm onTransactionCreated={carregarDashboard} />}
       >
-        <section className={`cartao ${styles.filtros}`} aria-label="Filtro de data">
-          <div className="campo">
-            <label htmlFor="mesDashboard" className="campo__rotulo">Mês de referência</label>
-            <input id="mesDashboard" className="entrada" type="month" placeholder="AAAA-MM" value={mesDigitado}
-              onChange={(event) => selecionarMes(event.target.value)}
-              onBlur={() => setMesDigitado(mes)} />
-          </div>
-          <button type="button" className="botao" onClick={() => selecionarMes(chaveData(new Date()).slice(0, 7))}>Mês atual</button>
-          <p aria-live="polite">Resumo de {periodo}</p>
-        </section>
-        <div className={styles.grade}>
+        <div className={styles.visaoGeral}>
           <BalanceCard
-            className={styles['area-saldo']}
             saldoGeral={saldoGeral}
             saldoDoMes={saldoDoMes}
             periodo={periodo}
             beneficios={beneficios}
           />
+          <ForecastCard previsao={previsao} />
+        </div>
+
+        <section className={styles.grade} aria-labelledby="tituloResumoMensal">
+          <header className={styles.cabecalhoMensal}>
+            <h2 className="cartao__titulo" id="tituloResumoMensal">Resumo mensal</h2>
+            <div className={styles.filtros}>
+              <div className="campo">
+                <label htmlFor="mesDashboard" className="campo__rotulo">Mês de referência</label>
+                <input id="mesDashboard" className="entrada" type="month" placeholder="AAAA-MM" value={mesDigitado}
+                  onChange={(event) => selecionarMes(event.target.value)}
+                  onBlur={() => setMesDigitado(mes)} />
+              </div>
+              <button type="button" className="botao" onClick={() => selecionarMes(hoje.slice(0, 7))}>Mês atual</button>
+            </div>
+          </header>
 
           <section className={styles['area-resumo']} aria-label="Entrada e saída">
             <Indicador id="totalEntrada" rotulo="Entradas" valor={entradas} icone="seta-entrada" variante="entrada" />
@@ -175,8 +180,6 @@ export function PrincipalPage() {
               variante="investimento"
             />
           </section>
-
-          <ForecastCard className={styles['area-previsao']} previsao={previsao} />
 
           <section className={`cartao ${styles['area-mensal']}`}>
             <div className="cartao__cabecalho">
@@ -276,7 +279,7 @@ export function PrincipalPage() {
               </ul>
             )}
           </section>
-        </div>
+        </section>
       </AppLayout>
     </>
   )
