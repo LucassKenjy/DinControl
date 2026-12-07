@@ -46,11 +46,18 @@ export function LoginPage() {
 
   return (
     <AuthLayout
+      selo="Controle financeiro pessoal"
       titulo="Seu dinheiro,"
       destaque="seu controle."
       texto="Acompanhe entradas, saídas e investimentos em um só lugar."
+      recursos={[
+        { icone: 'grafico', texto: 'Saldo e gráficos sempre atualizados' },
+        { icone: 'lista', texto: 'Listas e anotações junto com suas finanças' },
+        { icone: 'escudo', texto: 'Senha criptografada e sessão segura' },
+      ]}
     >
-      <h1 className="auth-titulo">Login</h1>
+      <h1 className="auth-titulo">Seja bem-vindo(a)</h1>
+      <p className="auth-subtitulo">Faça login para continuar</p>
 
       <form id="formLogin" onSubmit={aoEnviar} noValidate>
         <div className="campo">
@@ -96,7 +103,7 @@ export function LoginPage() {
       </form>
 
       <p className="auth-rodape">
-        Não tem conta? <Link to="/cadastro">Cadastre-se</Link>
+        Não possui uma conta? <Link to="/cadastro">Cadastre-se</Link>
       </p>
     </AuthLayout>
   )
