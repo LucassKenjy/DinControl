@@ -1,0 +1,52 @@
+/* Modal Nova saída parcelada */
+
+.linha {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    gap: 12px;
+
+    margin-top: 16px;
+}
+
+/* Os campos lado a lado não recebem o espaçamento de .campo + .campo */
+.linha + :global(.campo) {
+    margin-top: 16px;
+}
+
+.linha :global(.campo) + :global(.campo) {
+    margin-top: 0;
+}
+
+/* "vezes" depois do número, no mesmo estilo do prefixo "R$" */
+.sufixo {
+    left: auto;
+    right: 14px;
+
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.linha :global(.entrada-grupo) .com-sufixo {
+    padding-right: 62px;
+}
+
+.resumo {
+    margin-top: 16px;
+    padding: 12px 14px;
+
+    border-radius: var(--raio);
+    border: 1px dashed var(--borda);
+
+    font-size: 13.5px;
+    color: var(--texto-suave);
+}
+
+@media (max-width: 420px) {
+    .linha {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .linha :global(.campo) + :global(.campo) {
+        margin-top: 16px;
+    }
+}

@@ -747,18 +747,25 @@ app.get(
                 await pool.query(
                     `
                     SELECT
-                        id,
-                        tipo,
-                        valor,
-                        categoria,
-                        data,
-                        user_id
+                        t.id,
+                        t.tipo,
+                        t.valor,
+                        t.categoria,
+                        t.data,
+                        t.user_id,
+                        t.parcelamento_id,
+                        t.numero_parcela,
+                        p.descricao AS parcelamento_descricao,
+                        p.quantidade_parcelas
 
-                    FROM Transac
+                    FROM Transac t
 
-                    WHERE user_id = $1
+                    LEFT JOIN parcelamentos p
+                    ON p.id = t.parcelamento_id
 
-                    ORDER BY data ASC
+                    WHERE t.user_id = $1
+
+                    ORDER BY t.data ASC
                     `,
                     [
                         req.usuarioId
@@ -1028,6 +1035,445 @@ app.delete(
             return res.status(500).json({
                 erro:
                     "Erro ao excluir transação"
+            });
+        }
+    }
+);
+
+
+// =====================================================
+// SAÍDAS PARCELADAS
+// =====================================================
+//
+// Uma compra parcelada é gravada em "parcelamentos" e gera
+// uma saída em Transac para cada parcela, uma por mês. Assim
+// as parcelas entram no saldo, nos gráficos e no histórico
+// do mês em que vencem.
+
+
+// =====================================================
+// LIMITES E VALIDAÇÕES
+// =====================================================
+
+const LIMITE_DESCRICAO_PARCELAMENTO = 120;
+const LIMITE_CATEGORIA = 50;
+const MINIMO_PARCELAS = 2;
+const MAXIMO_PARCELAS = 120;
+
+// Maior valor que cabe em NUMERIC(12, 2)
+const VALOR_MAXIMO = 9999999999.99;
+
+
+function dataIsoValida(data) {
+    return (
+        typeof data === "string" &&
+        /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(data) &&
+        Number.isFinite(Date.parse(data)) &&
+        new Date(data).toISOString() === data
+    );
+}
+
+
+function validarParcelamento(dados) {
+    const descricao =
+        textoObrigatorio(
+            dados.descricao,
+            LIMITE_DESCRICAO_PARCELAMENTO
+        );
+
+    if (!descricao) {
+        return { erro: "Descrição inválida" };
+    }
+
+    const categoria =
+        textoObrigatorio(
+            dados.categoria,
+            LIMITE_CATEGORIA
+        );
+
+    if (!categoria) {
+        return { erro: "Categoria inválida" };
+    }
+
+    const quantidade =
+        Number(dados.quantidade_parcelas);
+
+    if (
+        !Number.isInteger(quantidade) ||
+        quantidade < MINIMO_PARCELAS ||
+        quantidade > MAXIMO_PARCELAS
+    ) {
+        return {
+            erro:
+                `O número de parcelas deve ficar entre ${MINIMO_PARCELAS} e ${MAXIMO_PARCELAS}`
+        };
+    }
+
+    const valorTotal =
+        Number(dados.valor_total);
+
+    if (
+        !Number.isFinite(valorTotal) ||
+        valorTotal <= 0 ||
+        valorTotal > VALOR_MAXIMO
+    ) {
+        return { erro: "Valor total inválido" };
+    }
+
+    // Cada parcela precisa ter pelo menos R$ 0,01
+    if (Math.round(valorTotal * 100) < quantidade) {
+        return {
+            erro:
+                "O valor total é pequeno demais para esse número de parcelas"
+        };
+    }
+
+    if (!dataIsoValida(dados.data_primeira_parcela)) {
+        return { erro: "Data da primeira parcela inválida" };
+    }
+
+    return {
+        dados: {
+            descricao,
+            categoria,
+            valorTotal:
+                Math.round(valorTotal * 100) / 100,
+            quantidade,
+            dataPrimeira:
+                dados.data_primeira_parcela
+        }
+    };
+}
+
+
+// Divide o total em centavos. As primeiras parcelas ficam com
+// o centavo que sobrar: R$ 100,00 em 3x = 33,34 + 33,33 + 33,33.
+function dividirEmParcelas(valorTotal, quantidade) {
+    const centavos =
+        Math.round(valorTotal * 100);
+
+    const base =
+        Math.floor(centavos / quantidade);
+
+    const resto =
+        centavos - base * quantidade;
+
+    return Array.from(
+        { length: quantidade },
+        (_, indice) =>
+            (base + (indice < resto ? 1 : 0)) / 100
+    );
+}
+
+
+// Mesmo dia e hora da primeira parcela, avançando um mês a cada
+// parcela. Em meses mais curtos usa o último dia (31/01 -> 28/02).
+function dataDaParcela(dataPrimeira, indice) {
+    const inicio =
+        new Date(dataPrimeira);
+
+    const ano =
+        inicio.getUTCFullYear();
+
+    const mes =
+        inicio.getUTCMonth() + indice;
+
+    const ultimoDia =
+        new Date(Date.UTC(ano, mes + 1, 0)).getUTCDate();
+
+    return new Date(
+        Date.UTC(
+            ano,
+            mes,
+            Math.min(inicio.getUTCDate(), ultimoDia),
+            inicio.getUTCHours(),
+            inicio.getUTCMinutes(),
+            inicio.getUTCSeconds(),
+            inicio.getUTCMilliseconds()
+        )
+    ).toISOString();
+}
+
+
+// =====================================================
+// BUSCAR PARCELAMENTOS DO USUÁRIO LOGADO
+// =====================================================
+
+app.get(
+    "/installments",
+    autenticarUsuario,
+    async (req, res) => {
+        try {
+            const resultado =
+                await pool.query(
+                    `
+                    SELECT
+                        id,
+                        descricao,
+                        categoria,
+                        valor_total,
+                        quantidade_parcelas,
+                        data_primeira_parcela,
+                        created_at
+
+                    FROM parcelamentos
+
+                    WHERE user_id = $1
+
+                    ORDER BY data_primeira_parcela DESC, id DESC
+                    `,
+                    [
+                        req.usuarioId
+                    ]
+                );
+
+            return res.status(200).json(
+                resultado.rows
+            );
+
+        } catch (error) {
+            console.error(
+                "Erro ao buscar parcelamentos:",
+                error
+            );
+
+            return res.status(500).json({
+                erro:
+                    "Erro ao buscar parcelamentos"
+            });
+        }
+    }
+);
+
+
+// =====================================================
+// CADASTRAR SAÍDA PARCELADA
+//
+// O parcelamento e todas as parcelas são gravados na mesma
+// transação do banco: ou entra tudo, ou nada.
+// =====================================================
+
+app.post(
+    "/installments",
+    autenticarUsuario,
+    async (req, res) => {
+        const validacao =
+            validarParcelamento(req.body || {});
+
+        if (validacao.erro) {
+            return res.status(400).json({
+                erro: validacao.erro
+            });
+        }
+
+        const {
+            descricao,
+            categoria,
+            valorTotal,
+            quantidade,
+            dataPrimeira
+        } = validacao.dados;
+
+        const valores =
+            dividirEmParcelas(valorTotal, quantidade);
+
+        const datas =
+            valores.map(
+                (_, indice) =>
+                    dataDaParcela(dataPrimeira, indice)
+            );
+
+        const numeros =
+            valores.map(
+                (_, indice) => indice + 1
+            );
+
+        let cliente;
+
+        try {
+            cliente =
+                await pool.connect();
+
+            await cliente.query("BEGIN");
+
+            const resultado =
+                await cliente.query(
+                    `
+                    INSERT INTO parcelamentos
+                    (
+                        user_id,
+                        descricao,
+                        categoria,
+                        valor_total,
+                        quantidade_parcelas,
+                        data_primeira_parcela
+                    )
+
+                    VALUES
+                    ($1, $2, $3, $4, $5, $6)
+
+                    RETURNING
+                        id,
+                        descricao,
+                        categoria,
+                        valor_total,
+                        quantidade_parcelas,
+                        data_primeira_parcela,
+                        created_at
+                    `,
+                    [
+                        req.usuarioId,
+                        descricao,
+                        categoria,
+                        valorTotal,
+                        quantidade,
+                        dataPrimeira
+                    ]
+                );
+
+            const parcelamento =
+                resultado.rows[0];
+
+            await cliente.query(
+                `
+                INSERT INTO Transac
+                (
+                    tipo,
+                    valor,
+                    categoria,
+                    data,
+                    user_id,
+                    parcelamento_id,
+                    numero_parcela
+                )
+
+                SELECT
+                    'SAIDA',
+                    parcela.valor,
+                    $1,
+                    parcela.data,
+                    $2,
+                    $3,
+                    parcela.numero
+
+                FROM unnest(
+                    $4::numeric[],
+                    $5::timestamptz[],
+                    $6::integer[]
+                ) AS parcela (valor, data, numero)
+                `,
+                [
+                    categoria,
+                    req.usuarioId,
+                    parcelamento.id,
+                    valores,
+                    datas,
+                    numeros
+                ]
+            );
+
+            await cliente.query("COMMIT");
+
+            return res.status(201).json({
+                mensagem:
+                    "Saída parcelada cadastrada com sucesso",
+
+                parcelamento
+            });
+
+        } catch (error) {
+            if (cliente) {
+                await cliente
+                    .query("ROLLBACK")
+                    .catch(() => {});
+            }
+
+            console.error(
+                "Erro ao cadastrar saída parcelada:",
+                error
+            );
+
+            return res.status(500).json({
+                erro:
+                    "Erro ao cadastrar saída parcelada"
+            });
+
+        } finally {
+            if (cliente) {
+                cliente.release();
+            }
+        }
+    }
+);
+
+
+// =====================================================
+// EXCLUIR SAÍDA PARCELADA
+//
+// As parcelas em Transac são excluídas junto pelo
+// ON DELETE CASCADE.
+// =====================================================
+
+app.delete(
+    "/installments/:id",
+    autenticarUsuario,
+    async (req, res) => {
+        try {
+            const id =
+                idValido(req.params.id);
+
+            if (!id) {
+                return res.status(404).json({
+                    erro:
+                        "Parcelamento não encontrado"
+                });
+            }
+
+            const resultado =
+                await pool.query(
+                    `
+                    DELETE FROM parcelamentos
+
+                    WHERE id = $1
+                    AND user_id = $2
+
+                    RETURNING
+                        id,
+                        descricao,
+                        quantidade_parcelas
+                    `,
+                    [
+                        id,
+                        req.usuarioId
+                    ]
+                );
+
+            if (
+                resultado.rowCount === 0
+            ) {
+                return res.status(404).json({
+                    erro:
+                        "Parcelamento não encontrado"
+                });
+            }
+
+            return res.status(200).json({
+                mensagem:
+                    "Saída parcelada excluída com sucesso",
+
+                parcelamento:
+                    resultado.rows[0]
+            });
+
+        } catch (error) {
+            console.error(
+                "Erro ao excluir saída parcelada:",
+                error
+            );
+
+            return res.status(500).json({
+                erro:
+                    "Erro ao excluir saída parcelada"
             });
         }
     }
@@ -2778,17 +3224,17 @@ app.post(
 // das rotas de API acima serve o index.html do build do React,
 // que assume o roteamento no cliente (inclusive "/").
 //
-// Só "/me", "/transactions", "/lists", "/list-items" e "/notes"
-// precisam ficar de fora: são as únicas rotas de API que respondem
-// a GET. As demais (/users, /login, /logout, /forgot-password/*) só
+// Só "/me", "/transactions", "/installments", "/lists", "/list-items"
+// e "/notes" precisam ficar de fora: são as únicas rotas de API que
+// respondem a GET. As demais (/users, /login, /logout, /forgot-password/*) só
 // existem como POST, então um GET nesses mesmos caminhos é sempre
 // navegação de página.
 //
-// As telas do front usam caminhos em português (/listas, /anotacoes),
-// então não colidem com as rotas de API acima.
+// As telas do front usam caminhos em português (/listas, /anotacoes,
+// /saidas), então não colidem com as rotas de API acima.
 
 app.get(
-    /^(?!\/(me|transactions|lists|list-items|notes)(\/|$)).*/,
+    /^(?!\/(me|transactions|installments|lists|list-items|notes)(\/|$)).*/,
     (req, res) => {
         res.sendFile(
             path.join(
