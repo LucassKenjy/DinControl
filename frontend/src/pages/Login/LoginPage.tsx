@@ -46,6 +46,7 @@ export function LoginPage() {
 
   return (
     <AuthLayout
+      variante="login"
       selo="Controle financeiro pessoal"
       titulo="Seu dinheiro,"
       destaque="seu controle."

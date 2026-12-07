@@ -17,6 +17,7 @@ interface AuthLayoutProps {
   destaque: string
   texto: string
   recursos?: RecursoMarca[]
+  variante?: 'login'
   children: ReactNode
 }
 
@@ -25,9 +26,9 @@ interface AuthLayoutProps {
  * esquerda; o cartão branco com o formulário à direita. No celular
  * sobra só o logo e o cartão.
  */
-export function AuthLayout({ selo, titulo, destaque, texto, recursos = [], children }: AuthLayoutProps) {
+export function AuthLayout({ selo, titulo, destaque, texto, recursos = [], variante, children }: AuthLayoutProps) {
   return (
-    <div className={styles.auth}>
+    <div className={variante === 'login' ? `${styles.auth} ${styles.login}` : styles.auth}>
       <aside className={styles.marca}>
         <img src="/assets/Logo.png" alt="DinControl" className={styles.logo} />
 
