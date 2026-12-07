@@ -244,6 +244,55 @@
    RESPONSIVO
 ===================================================== */
 
+@media (min-width: 961px) {
+    .auth.login {
+        grid-template-columns: minmax(0, 540px) minmax(0, 500px);
+        column-gap: clamp(112px, 15vw, 280px);
+    }
+
+    .login .chamada {
+        max-width: 540px;
+    }
+
+    .login .titulo {
+        font-size: clamp(44px, 4vw, 56px);
+    }
+
+    .login .texto {
+        font-size: 18px;
+    }
+
+    .login .recursos li {
+        font-size: 16px;
+    }
+
+    .login .recursos :global(.icone) {
+        flex-shrink: 0;
+        width: 34px;
+        height: 34px;
+    }
+
+    .login .mascote {
+        width: min(100%, 380px);
+        margin-inline-start: max(-33px, -8.75%);
+    }
+
+    .login .cartao {
+        max-width: 500px;
+        padding: clamp(28px, 3vw, 44px);
+    }
+
+    .login .cartao :global(.auth-titulo) {
+        font-size: 30px;
+    }
+
+    .login .cartao :global(.entrada),
+    .login .cartao :global(.auth-enviar) {
+        min-height: 52px;
+        font-size: 16px;
+    }
+}
+
 @media (max-width: 960px) {
     .auth {
         grid-template-columns: 1fr;
