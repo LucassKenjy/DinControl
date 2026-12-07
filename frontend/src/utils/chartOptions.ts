@@ -23,8 +23,6 @@ export function calcularLimiteMaximo(valores: number[]): number {
 
 /** Opções compartilhadas pelos gráficos de barras (mensal e investimento). */
 export function opcoesBarras(limiteMaximo: number): ChartOptions<'bar'> {
-  const celular = window.innerWidth < 560
-
   return {
     responsive: true,
     maintainAspectRatio: false,
@@ -46,8 +44,9 @@ export function opcoesBarras(limiteMaximo: number): ChartOptions<'bar'> {
         border: { display: false },
         ticks: {
           maxRotation: 0,
-          autoSkip: false,
-          font: { size: celular ? 10 : 12 },
+          autoSkip: true,
+          autoSkipPadding: 10,
+          font: { size: 12 },
         },
       },
       y: {

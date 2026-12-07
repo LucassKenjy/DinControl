@@ -1,3 +1,4 @@
+import { MonthFilter } from '../../components/ui/MonthFilter'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import styles from './SaidasPage.module.css'
 import historicoStyles from '../Historico/HistoricoPage.module.css'
@@ -14,8 +15,6 @@ import { useFeedback } from '../../utils/useFeedback'
 import { formatarCategoria } from '../../types/category'
 import type { Installment } from '../../types/installment'
 import type { Transaction } from '../../types/transaction'
-
-const FORMATO_MES = /^\d{4}-(0[1-9]|1[0-2])$/
 
 interface Andamento {
   parcelamento: Installment
@@ -38,8 +37,6 @@ export function SaidasPage() {
   const { feedback, mostrarSucesso } = useFeedback()
 
   const [mes, setMes] = useState(() => chaveData(new Date()).slice(0, 7))
-  // Firefox e Safari exibem type="month" como texto livre: o filtro só muda com um mês completo.
-  const [mesDigitado, setMesDigitado] = useState(mes)
 
   const carregar = useCallback(async () => {
     try {
@@ -85,11 +82,6 @@ export function SaidasPage() {
 
   const faltaPagar = andamentos.reduce((soma, a) => soma + a.restante, 0)
 
-  function selecionarMes(valor: string) {
-    setMesDigitado(valor)
-    if (FORMATO_MES.test(valor)) setMes(valor)
-  }
-
   function aoExcluirTransacao(id: number) {
     setTransacoes((lista) => lista.filter((t) => t.id !== id))
     mostrarSucesso('Saída excluída.')
@@ -120,33 +112,19 @@ export function SaidasPage() {
         ) : null}
 
         <section className={`cartao ${styles.filtros}`} aria-label="Filtro de mês">
-          <div className="campo">
-            <label htmlFor="mesSaidas" className="campo__rotulo">Mês</label>
-            <input
-              id="mesSaidas"
-              className="entrada"
-              type="month"
-              placeholder="AAAA-MM"
-              value={mesDigitado}
-              onChange={(event) => selecionarMes(event.target.value)}
-              onBlur={() => setMesDigitado(mes)}
-            />
-          </div>
-          <button type="button" className="botao" onClick={() => selecionarMes(chaveData(new Date()).slice(0, 7))}>
-            Mês atual
-          </button>
+          <MonthFilter mes={mes} onChange={setMes} />
         </section>
 
         <section className={styles.resumo} aria-label="Resumo das saídas">
           <article className={`cartao ${styles.indicador}`}>
-            <span className={styles.rotulo}>Saídas em {periodo}</span>
+            <span className={styles.rotulo}>Saídas<span className="desktop-apenas"> em {periodo}</span></span>
             <strong className={`${styles.valor} numero texto-saida`} id="totalSaidasMes">
               {formatarMoeda(totalDoMes)}
             </strong>
           </article>
 
           <article className={`cartao ${styles.indicador}`}>
-            <span className={styles.rotulo}>Parcelas em {periodo}</span>
+            <span className={styles.rotulo}>Parcelas<span className="desktop-apenas"> em {periodo}</span></span>
             <strong className={`${styles.valor} numero`} id="totalParcelasMes">
               {formatarMoeda(totalParcelasDoMes)}
             </strong>
@@ -160,7 +138,7 @@ export function SaidasPage() {
             <strong className={`${styles.valor} numero`} id="totalFaltaPagar">
               {formatarMoeda(faltaPagar)}
             </strong>
-            <span className={styles.detalhe}>Parcelas que ainda vão vencer</span>
+            <span className={`${styles.detalhe} desktop-apenas`}>Parcelas que ainda vão vencer</span>
           </article>
         </section>
 
@@ -168,7 +146,7 @@ export function SaidasPage() {
           <div className="cartao__cabecalho">
             <div>
               <h2 className="cartao__titulo">Compras parceladas</h2>
-              <p className="cartao__descricao">Andamento de cada compra, da mais recente para a mais antiga</p>
+              <p className="cartao__descricao desktop-apenas">Andamento de cada compra, da mais recente para a mais antiga</p>
             </div>
           </div>
 
@@ -176,8 +154,7 @@ export function SaidasPage() {
             <div className={styles.vazio}>
               <Icone nome="carteira" />
               <p>
-                Nenhuma compra parcelada ainda. Clique em <strong>Nova saída parcelada</strong> para registrar uma
-                compra e dividir o valor pelos meses.
+                Nenhuma compra parcelada.<span className="desktop-apenas"> Clique em <strong>Nova saída parcelada</strong> para registrar uma compra e dividir o valor pelos meses.</span>
               </p>
             </div>
           ) : (
@@ -243,7 +220,7 @@ export function SaidasPage() {
           <div className={`cartao__cabecalho ${styles['cabecalho-historico']}`}>
             <div>
               <h2 className="cartao__titulo">Saídas de {periodo}</h2>
-              <p className="cartao__descricao">Gastos à vista e parcelas que vencem neste mês</p>
+              <p className="cartao__descricao desktop-apenas">Gastos à vista e parcelas que vencem neste mês</p>
             </div>
           </div>
 

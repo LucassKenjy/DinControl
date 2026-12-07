@@ -1,3 +1,4 @@
+import { MonthFilter } from '../../components/ui/MonthFilter'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import styles from '../Saidas/SaidasPage.module.css'
 import entradasStyles from './EntradasPage.module.css'
@@ -19,8 +20,6 @@ import type { Transaction } from '../../types/transaction'
 import { descreverFrequencia, formatarDia } from '../../types/recurringIncome'
 import type { RecurringIncome } from '../../types/recurringIncome'
 
-const FORMATO_MES = /^\d{4}-(0[1-9]|1[0-2])$/
-
 function nomeDoMes(mes: string): string {
   return new Date(`${mes}-01T12:00:00`).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })
 }
@@ -34,8 +33,6 @@ export function EntradasPage() {
   const { feedback, mostrarSucesso, mostrarErro } = useFeedback()
 
   const [mes, setMes] = useState(() => chaveData(new Date()).slice(0, 7))
-  // Firefox e Safari exibem type="month" como texto livre: o filtro só muda com um mês completo.
-  const [mesDigitado, setMesDigitado] = useState(mes)
 
   const carregar = useCallback(async () => {
     try {
@@ -68,11 +65,6 @@ export function EntradasPage() {
       .filter((regra) => regra.ativa && regra.proxima)
       .sort((a, b) => String(a.proxima).localeCompare(String(b.proxima)))[0] ?? null
   }, [regras])
-
-  function selecionarMes(valor: string) {
-    setMesDigitado(valor)
-    if (FORMATO_MES.test(valor)) setMes(valor)
-  }
 
   function aoExcluirTransacao(id: number) {
     setTransacoes((lista) => lista.filter((t) => t.id !== id))
@@ -130,33 +122,19 @@ export function EntradasPage() {
         ) : null}
 
         <section className={`cartao ${styles.filtros}`} aria-label="Filtro de mês">
-          <div className="campo">
-            <label htmlFor="mesEntradas" className="campo__rotulo">Mês</label>
-            <input
-              id="mesEntradas"
-              className="entrada"
-              type="month"
-              placeholder="AAAA-MM"
-              value={mesDigitado}
-              onChange={(event) => selecionarMes(event.target.value)}
-              onBlur={() => setMesDigitado(mes)}
-            />
-          </div>
-          <button type="button" className="botao" onClick={() => selecionarMes(chaveData(new Date()).slice(0, 7))}>
-            Mês atual
-          </button>
+          <MonthFilter mes={mes} onChange={setMes} />
         </section>
 
         <section className={styles.resumo} aria-label="Resumo das entradas">
           <article className={`cartao ${styles.indicador}`}>
-            <span className={styles.rotulo}>Entradas em {periodo}</span>
+            <span className={styles.rotulo}>Entradas<span className="desktop-apenas"> em {periodo}</span></span>
             <strong className={`${styles.valor} numero texto-entrada`} id="totalEntradasMes">
               {formatarMoeda(totalDoMes)}
             </strong>
           </article>
 
           <article className={`cartao ${styles.indicador}`}>
-            <span className={styles.rotulo}>Automáticas em {periodo}</span>
+            <span className={styles.rotulo}>Automáticas<span className="desktop-apenas"> em {periodo}</span></span>
             <strong className={`${styles.valor} numero`} id="totalAutomaticasMes">
               {formatarMoeda(totalAutomaticasDoMes)}
             </strong>
@@ -180,7 +158,7 @@ export function EntradasPage() {
           <div className="cartao__cabecalho">
             <div>
               <h2 className="cartao__titulo">Entradas automáticas</h2>
-              <p className="cartao__descricao">No dia programado, o valor é somado ao saldo sozinho</p>
+              <p className="cartao__descricao desktop-apenas">No dia programado, o valor é somado ao saldo sozinho</p>
             </div>
           </div>
 
@@ -188,8 +166,7 @@ export function EntradasPage() {
             <div className={styles.vazio}>
               <Icone nome="calendario" />
               <p>
-                Nenhuma entrada automática ainda. Clique em <strong>Nova entrada automática</strong> para
-                programar seu salário, VA/VR ou vale-combustível.
+                Nenhuma entrada automática.<span className="desktop-apenas"> Clique em <strong>Nova entrada automática</strong> para programar seu salário, VA/VR ou vale-combustível.</span>
               </p>
             </div>
           ) : (
@@ -247,7 +224,7 @@ export function EntradasPage() {
           <div className={`cartao__cabecalho ${styles['cabecalho-historico']}`}>
             <div>
               <h2 className="cartao__titulo">Entradas de {periodo}</h2>
-              <p className="cartao__descricao">Entradas manuais e automáticas deste mês</p>
+              <p className="cartao__descricao desktop-apenas">Entradas manuais e automáticas deste mês</p>
             </div>
           </div>
 

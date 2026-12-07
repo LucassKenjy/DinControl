@@ -279,4 +279,8 @@
         padding: 26px 20px;
         border-radius: var(--raio-lg);
     }
+
+    .creditos {
+        display: none;
+    }
 }

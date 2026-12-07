@@ -153,7 +153,7 @@ export function HistoricoPage() {
               <p className={styles['sem-transacoes-titulo']}>
                 {erroCarregamento ? 'Erro ao carregar o histórico.' : 'Nenhuma transação encontrada.'}
               </p>
-              <p className={styles['sem-transacoes-texto']}>
+              <p className={`${styles['sem-transacoes-texto']}${erroCarregamento ? '' : ' desktop-apenas'}`}>
                 {erroCarregamento
                   ? 'Verifique sua conexão e recarregue a página.'
                   : 'Tente mudar os filtros ou registre uma nova transação no início.'}
