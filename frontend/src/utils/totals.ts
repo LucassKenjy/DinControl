@@ -1,4 +1,4 @@
-import type { Transaction } from '../types/transaction'
+import type { Carteira, Transaction } from '../types/transaction'
 import { normalizarTexto } from './formatters'
 
 export interface Totais {
@@ -29,6 +29,26 @@ export function calcularTotais(transacoes: Transaction[]): Totais {
   })
 
   return { entradas, saidas, investimentos }
+}
+
+/** Saldo de cada carteira: entradas menos saídas, de todas as datas. */
+export function calcularSaldosPorCarteira(transacoes: Transaction[]): Record<Carteira, number> {
+  const saldos: Record<Carteira, number> = { DINHEIRO: 0, VA_VR: 0, TRANSPORTE: 0 }
+
+  transacoes.forEach((transacao) => {
+    const valor = Number(transacao.valor) || 0
+    const carteira = transacao.carteira && transacao.carteira in saldos ? transacao.carteira : 'DINHEIRO'
+
+    if (transacao.tipo === 'ENTRADA') {
+      saldos[carteira] += valor
+    }
+
+    if (transacao.tipo === 'SAIDA') {
+      saldos[carteira] -= valor
+    }
+  })
+
+  return saldos
 }
 
 /**

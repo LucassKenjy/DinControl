@@ -155,6 +155,30 @@
     text-overflow: ellipsis;
 }
 
+/* Nome da categoria com a etiqueta do vale logo abaixo */
+.texto-categoria {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+
+    min-width: 0;
+}
+
+.texto-categoria .nome-categoria {
+    max-width: 100%;
+}
+
+/* Etiqueta de VA/VR ou vale-transporte/combustível */
+.selo-carteira {
+    height: 20px;
+    padding: 0 8px;
+
+    font-size: 11px;
+    color: var(--investimento);
+    background: var(--investimento-fundo);
+}
+
 .icone {
     display: grid;
     place-items: center;

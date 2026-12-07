@@ -1,5 +1,18 @@
 export type TransactionType = 'ENTRADA' | 'SAIDA'
 
+/** De qual saldo a transação faz parte. */
+export type Carteira = 'DINHEIRO' | 'VA_VR' | 'TRANSPORTE'
+
+export const CARTEIRAS: { value: Carteira; label: string; curto: string }[] = [
+  { value: 'DINHEIRO', label: 'Conta / dinheiro', curto: 'Conta' },
+  { value: 'VA_VR', label: 'VA / VR (alimentação e refeição)', curto: 'VA / VR' },
+  { value: 'TRANSPORTE', label: 'Vale-transporte / combustível', curto: 'Vale-combustível' },
+]
+
+export function nomeCarteira(carteira: Carteira | null | undefined): string {
+  return CARTEIRAS.find((opcao) => opcao.value === carteira)?.curto ?? 'Conta'
+}
+
 /**
  * Mirrors the `Transac` table exactly as returned by the API
  * (GET/POST/PUT/DELETE /transactions). `data` is a single ISO timestamp
@@ -11,6 +24,8 @@ export interface Transaction {
   tipo: TransactionType
   valor: number
   categoria: string
+  /** Ausente em respostas antigas: tratado como DINHEIRO. */
+  carteira?: Carteira
   data: string
   user_id: number
 }
@@ -20,4 +35,5 @@ export interface NewTransactionPayload {
   tipo: TransactionType
   valor: number
   categoria: string
+  carteira: Carteira
 }

@@ -117,7 +117,10 @@ function possuiSequenciaNumerica(senha) {
 
 const TIPOS_TRANSACAO = ["ENTRADA", "SAIDA"];
 
-function validarDadosTransacao(tipo, valor, categoria) {
+// Saldos separados: conta, VA/VR e vale-transporte/combustível.
+const CARTEIRAS = ["DINHEIRO", "VA_VR", "TRANSPORTE"];
+
+function validarDadosTransacao(tipo, valor, categoria, carteira) {
     if (
         !tipo ||
         valor === undefined ||
@@ -138,6 +141,13 @@ function validarDadosTransacao(tipo, valor, categoria) {
 
     if (String(categoria).trim().length > 50) {
         return "Categoria inválida";
+    }
+
+    if (
+        carteira !== undefined &&
+        !CARTEIRAS.includes(carteira)
+    ) {
+        return "Saldo da transação inválido";
     }
 
     return null;
@@ -751,6 +761,7 @@ app.get(
                         tipo,
                         valor,
                         categoria,
+                        carteira,
                         data,
                         user_id
 
@@ -797,6 +808,7 @@ app.post(
                 tipo,
                 valor,
                 categoria,
+                carteira,
                 data
             } = req.body;
 
@@ -804,7 +816,8 @@ app.post(
                 validarDadosTransacao(
                     tipo,
                     valor,
-                    categoria
+                    categoria,
+                    carteira
                 );
 
             if (data !== undefined && (typeof data !== "string" ||
@@ -827,18 +840,20 @@ app.post(
                         tipo,
                         valor,
                         categoria,
+                        carteira,
                         data,
                         user_id
                     )
 
                     VALUES
-                    ($1, $2, $3, COALESCE($5, CURRENT_TIMESTAMP), $4)
+                    ($1, $2, $3, $6, COALESCE($5, CURRENT_TIMESTAMP), $4)
 
                     RETURNING
                         id,
                         tipo,
                         valor,
                         categoria,
+                        carteira,
                         data,
                         user_id
                     `,
@@ -847,7 +862,8 @@ app.post(
                         valor,
                         categoria,
                         req.usuarioId,
-                        data ?? null
+                        data ?? null,
+                        carteira ?? "DINHEIRO"
                     ]
                 );
 
@@ -890,14 +906,16 @@ app.put(
             const {
                 tipo,
                 valor,
-                categoria
+                categoria,
+                carteira
             } = req.body;
 
             const erroValidacao =
                 validarDadosTransacao(
                     tipo,
                     valor,
-                    categoria
+                    categoria,
+                    carteira
                 );
 
             if (erroValidacao) {
@@ -914,7 +932,8 @@ app.put(
                     SET
                         tipo = $1,
                         valor = $2,
-                        categoria = $3
+                        categoria = $3,
+                        carteira = COALESCE($6, carteira)
 
                     WHERE id = $4
                     AND user_id = $5
@@ -924,6 +943,7 @@ app.put(
                         tipo,
                         valor,
                         categoria,
+                        carteira,
                         data,
                         user_id
                     `,
@@ -932,7 +952,8 @@ app.put(
                         valor,
                         categoria,
                         id,
-                        req.usuarioId
+                        req.usuarioId,
+                        carteira ?? null
                     ]
                 );
 
@@ -994,6 +1015,7 @@ app.delete(
                         tipo,
                         valor,
                         categoria,
+                        carteira,
                         user_id
                     `,
                     [

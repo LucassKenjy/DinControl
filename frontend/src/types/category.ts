@@ -1,4 +1,4 @@
-export type CategoriaEntrada = 'Salario' | 'Outros' | 'Personalizada'
+export type CategoriaEntrada = 'Salario' | 'Beneficio' | 'Outros' | 'Personalizada'
 
 export type CategoriaSaida =
   | 'Alimentacao'
@@ -18,6 +18,7 @@ export interface CategoryOption {
 
 export const CATEGORIAS_ENTRADA: CategoryOption[] = [
   { value: 'Salario', label: 'Salário' },
+  { value: 'Beneficio', label: 'Benefício (VA, VR, vale)' },
   { value: 'Outros', label: 'Outros' },
   { value: CATEGORIA_PERSONALIZADA, label: 'Categoria personalizada' },
 ]
@@ -34,6 +35,7 @@ export const CATEGORIAS_SAIDA: CategoryOption[] = [
 
 const ROTULOS_CATEGORIA: Record<string, string> = {
   Salario: 'Salário',
+  Beneficio: 'Benefício',
   Alimentacao: 'Alimentação',
   Locomocao: 'Locomoção',
   Educacao: 'Educação',

@@ -1,3 +1,4 @@
+import { nomeCarteira } from '../../types/transaction'
 import type { Transaction } from '../../types/transaction'
 import { formatarCategoria } from '../../types/category'
 import { formatarHorario, formatarMoeda, nomeTipo, normalizarTipo } from '../../utils/formatters'
@@ -23,11 +24,17 @@ export function TransactionRow({ styles, transacao, onDeleted }: TransactionRowP
         <span className={`${styles.icone} ${styles[`icone-${variante}`]}`}>
           <Icone nome={entrada ? 'seta-entrada' : 'seta-saida'} />
         </span>
-        <span className={styles['nome-categoria']}>{categoria}</span>
+        <span className={styles['texto-categoria']}>
+          <span className={styles['nome-categoria']}>{categoria}</span>
+          {transacao.carteira && transacao.carteira !== 'DINHEIRO' ? (
+            <span className={`selo ${styles['selo-carteira']}`}>{nomeCarteira(transacao.carteira)}</span>
+          ) : null}
+        </span>
       </span>
 
       <span className={styles.tipo}>
         <span className={`selo selo--${variante}`}>{nomeTipo(transacao.tipo)}</span>
+
       </span>
 
       <span className={`${styles.horario} numero`}>{new Date(transacao.data).toLocaleDateString('pt-BR')} · {formatarHorario(transacao.data)}</span>
