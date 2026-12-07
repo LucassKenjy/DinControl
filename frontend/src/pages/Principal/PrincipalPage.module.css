@@ -6,7 +6,8 @@
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     grid-template-areas:
-        "saldo   saldo   resumo"
+        "saldo    saldo    resumo"
+        "previsao previsao previsao"
         "mensal  mensal  saida"
         "invest  invest  ultimas";
     gap: 20px;
@@ -14,6 +15,7 @@
 
 .area-saldo { grid-area: saldo; }
 .area-resumo { grid-area: resumo; }
+.area-previsao { grid-area: previsao; }
 .area-mensal { grid-area: mensal; }
 .area-saida { grid-area: saida; }
 .area-investimento { grid-area: invest; }
@@ -205,6 +207,7 @@
         grid-template-areas:
             "saldo   saldo"
             "resumo  resumo"
+            "previsao previsao"
             "mensal  mensal"
             "invest  invest"
             "saida   ultimas";
@@ -221,6 +224,7 @@
         grid-template-areas:
             "saldo"
             "resumo"
+            "previsao"
             "mensal"
             "saida"
             "invest"
