@@ -745,15 +745,17 @@ app.put(
 
 
 // =====================================================
-// COLUNA "carteira" (SALDOS DE VA/VR E VALE)
+// ESQUEMA DO BANCO CRIADO AUTOMATICAMENTE
 //
-// Garante que a coluna exista antes das rotas de
-// transação, para o site não quebrar se o deploy chegar
-// antes de alguém rodar "npm run migrate". Mesmo SQL de
-// migrations/003_carteiras.sql. Roda uma vez por
-// processo; se falhar, tenta de novo na próxima requisição.
+// Garante as colunas e tabelas mais novas antes das rotas
+// que dependem delas, para o site não quebrar se o deploy
+// chegar antes de alguém rodar "npm run migrate". Cada etapa
+// usa o mesmo SQL do arquivo de migração indicado. As etapas
+// rodam uma vez por processo; se falharem, tentam de novo na
+// próxima requisição.
 // =====================================================
 
+// migrations/003_carteiras.sql
 const SQL_COLUNA_CARTEIRA = `
     ALTER TABLE Transac
         ADD COLUMN IF NOT EXISTS carteira VARCHAR(20) NOT NULL DEFAULT 'DINHEIRO';
@@ -773,10 +775,69 @@ const SQL_COLUNA_CARTEIRA = `
     $$;
 `;
 
-let colunaCarteiraPronta = null;
+// migrations/004_entradas_automaticas.sql
+const SQL_ENTRADAS_AUTOMATICAS = `
+    CREATE TABLE IF NOT EXISTS entradas_automaticas (
+        id              SERIAL PRIMARY KEY,
+        user_id         BIGINT NOT NULL
+                        REFERENCES Users (id)
+                        ON DELETE CASCADE,
+        descricao       VARCHAR(120) NOT NULL,
+        categoria       VARCHAR(50) NOT NULL,
+        carteira        VARCHAR(20) NOT NULL DEFAULT 'DINHEIRO'
+                        CHECK (carteira IN ('DINHEIRO', 'VA_VR', 'TRANSPORTE')),
+        valor           NUMERIC(12, 2) NOT NULL
+                        CHECK (valor > 0),
+        frequencia      VARCHAR(10) NOT NULL
+                        CHECK (frequencia IN ('MENSAL', 'SEMANAL')),
+        dia             SMALLINT NOT NULL,
+        data_inicio     DATE NOT NULL,
+        gerado_ate      DATE,
+        ativa           BOOLEAN NOT NULL DEFAULT TRUE,
+        created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        CONSTRAINT entradas_automaticas_dia_check CHECK (
+            (frequencia = 'MENSAL' AND dia BETWEEN 1 AND 31) OR
+            (frequencia = 'SEMANAL' AND dia BETWEEN 0 AND 6)
+        )
+    );
 
-async function criarColunaCarteira() {
-    const existe =
+    CREATE INDEX IF NOT EXISTS idx_entradas_automaticas_user_id
+        ON entradas_automaticas (user_id);
+
+    ALTER TABLE entradas_automaticas ENABLE ROW LEVEL SECURITY;
+
+    ALTER TABLE Transac
+        ADD COLUMN IF NOT EXISTS entrada_automatica_id INTEGER
+            REFERENCES entradas_automaticas (id)
+            ON DELETE SET NULL;
+
+    ALTER TABLE Transac
+        ADD COLUMN IF NOT EXISTS ocorrencia DATE;
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_transac_entrada_automatica_ocorrencia
+        ON Transac (entrada_automatica_id, ocorrencia)
+        WHERE entrada_automatica_id IS NOT NULL;
+`;
+
+// Em ordem. "tabela" e "coluna" dizem como saber se a etapa
+// já foi aplicada, sem travar a tabela à toa.
+const ETAPAS_ESQUEMA = [
+    {
+        nome: "coluna carteira",
+        tabela: "transac",
+        coluna: "carteira",
+        sql: SQL_COLUNA_CARTEIRA
+    },
+    {
+        nome: "entradas automáticas",
+        tabela: "transac",
+        coluna: "ocorrencia",
+        sql: SQL_ENTRADAS_AUTOMATICAS
+    }
+];
+
+async function etapaAplicada(etapa) {
+    const resultado =
         await pool.query(
             `
             SELECT 1
@@ -784,61 +845,73 @@ async function criarColunaCarteira() {
             FROM information_schema.columns
 
             WHERE table_schema = current_schema()
-            AND table_name = 'transac'
-            AND column_name = 'carteira'
-            `
+            AND table_name = $1
+            AND column_name = $2
+            `,
+            [
+                etapa.tabela,
+                etapa.coluna
+            ]
         );
 
-    if (existe.rowCount > 0) {
-        return;
-    }
+    return resultado.rowCount > 0;
+}
 
-    const cliente =
-        await pool.connect();
+async function aplicarEsquema() {
+    for (const etapa of ETAPAS_ESQUEMA) {
+        if (await etapaAplicada(etapa)) {
+            continue;
+        }
 
-    try {
-        await cliente.query("BEGIN");
+        const cliente =
+            await pool.connect();
 
-        // Evita duas instâncias alterando a tabela ao mesmo tempo
-        await cliente.query(
-            "SELECT pg_advisory_xact_lock(732001)"
-        );
+        try {
+            await cliente.query("BEGIN");
 
-        await cliente.query(SQL_COLUNA_CARTEIRA);
-        await cliente.query("COMMIT");
+            // Evita duas instâncias alterando o banco ao mesmo tempo
+            await cliente.query(
+                "SELECT pg_advisory_xact_lock(732001)"
+            );
 
-        console.log(
-            "Coluna carteira criada em Transac."
-        );
+            await cliente.query(etapa.sql);
+            await cliente.query("COMMIT");
 
-    } catch (erro) {
-        await cliente.query("ROLLBACK").catch(() => {});
-        throw erro;
+            console.log(
+                `Esquema atualizado: ${etapa.nome}.`
+            );
 
-    } finally {
-        cliente.release();
+        } catch (erro) {
+            await cliente.query("ROLLBACK").catch(() => {});
+            throw erro;
+
+        } finally {
+            cliente.release();
+        }
     }
 }
 
-function garantirColunaCarteira(req, res, next) {
-    if (!colunaCarteiraPronta) {
-        colunaCarteiraPronta =
-            criarColunaCarteira().catch((erro) => {
-                colunaCarteiraPronta = null;
+let esquemaPronto = null;
+
+function garantirEsquema(req, res, next) {
+    if (!esquemaPronto) {
+        esquemaPronto =
+            aplicarEsquema().catch((erro) => {
+                esquemaPronto = null;
 
                 console.error(
-                    "Erro ao criar a coluna carteira:",
+                    "Erro ao atualizar o esquema do banco:",
                     erro
                 );
             });
     }
 
-    colunaCarteiraPronta.then(() => next());
+    esquemaPronto.then(() => next());
 }
 
 app.use(
-    "/transactions",
-    garantirColunaCarteira
+    ["/transactions", "/recurring-incomes"],
+    garantirEsquema
 );
 
 
@@ -851,6 +924,9 @@ app.get(
     autenticarUsuario,
     async (req, res) => {
         try {
+            // Cria as entradas automáticas dos dias que já chegaram
+            await gerarEntradasComSeguranca(req.usuarioId);
+
             const resultado =
                 await pool.query(
                     `
@@ -864,6 +940,8 @@ app.get(
                         t.user_id,
                         t.parcelamento_id,
                         t.numero_parcela,
+                        t.entrada_automatica_id,
+                        e.descricao AS entrada_automatica_descricao,
                         p.descricao AS parcelamento_descricao,
                         p.quantidade_parcelas
 
@@ -871,6 +949,9 @@ app.get(
 
                     LEFT JOIN parcelamentos p
                     ON p.id = t.parcelamento_id
+
+                    LEFT JOIN entradas_automaticas e
+                    ON e.id = t.entrada_automatica_id
 
                     WHERE t.user_id = $1
 
@@ -3337,6 +3418,643 @@ app.post(
 
 
 // =====================================================
+// ENTRADAS AUTOMÁTICAS
+// =====================================================
+//
+// Uma regra (ex.: salário todo dia 5) fica em
+// "entradas_automaticas". Sempre que o usuário abre o app
+// (GET /transactions ou /recurring-incomes), o servidor cria
+// em Transac as entradas dos dias programados que já
+// chegaram e ainda não foram criadas. Os dias seguem o
+// horário de Brasília.
+
+const FUSO_ENTRADAS = "America/Sao_Paulo";
+const FREQUENCIAS = ["MENSAL", "SEMANAL"];
+const LIMITE_DESCRICAO_ENTRADA = 120;
+// Segurança contra laços longos: no máximo ~10 anos de dias
+const MAXIMO_DIAS_GERACAO = 3700;
+
+function hojeNoFuso() {
+    // en-CA formata como AAAA-MM-DD
+    return new Intl.DateTimeFormat("en-CA", {
+        timeZone: FUSO_ENTRADAS
+    }).format(new Date());
+}
+
+function somarDias(dia, quantidade) {
+    const data =
+        new Date(`${dia}T00:00:00Z`);
+
+    data.setUTCDate(
+        data.getUTCDate() + quantidade
+    );
+
+    return data.toISOString().slice(0, 10);
+}
+
+function diaValido(dia) {
+    return (
+        typeof dia === "string" &&
+        /^\d{4}-\d{2}-\d{2}$/.test(dia) &&
+        Number.isFinite(Date.parse(`${dia}T00:00:00Z`)) &&
+        new Date(`${dia}T00:00:00Z`).toISOString().slice(0, 10) === dia
+    );
+}
+
+// O dia programado cai nesta data? No mensal, meses mais
+// curtos usam o último dia (dia 31 -> 30/04, 28/02...).
+function caiNoDia(regra, dia) {
+    const data =
+        new Date(`${dia}T00:00:00Z`);
+
+    if (regra.frequencia === "SEMANAL") {
+        return data.getUTCDay() === Number(regra.dia);
+    }
+
+    const ultimoDoMes =
+        new Date(Date.UTC(
+            data.getUTCFullYear(),
+            data.getUTCMonth() + 1,
+            0
+        )).getUTCDate();
+
+    return data.getUTCDate() ===
+        Math.min(Number(regra.dia), ultimoDoMes);
+}
+
+function proximoDiaProgramado(regra, aPartirDe) {
+    let dia = aPartirDe;
+
+    for (let i = 0; i < 62; i++) {
+        if (caiNoDia(regra, dia)) {
+            return dia;
+        }
+
+        dia = somarDias(dia, 1);
+    }
+
+    return null;
+}
+
+// Primeiro dia que ainda falta verificar para a regra
+function inicioPendente(regra) {
+    if (!regra.gerado_ate) {
+        return regra.data_inicio;
+    }
+
+    const seguinte =
+        somarDias(regra.gerado_ate, 1);
+
+    return seguinte > regra.data_inicio
+        ? seguinte
+        : regra.data_inicio;
+}
+
+const CAMPOS_ENTRADA_AUTOMATICA = `
+    id,
+    descricao,
+    categoria,
+    carteira,
+    valor,
+    frequencia,
+    dia,
+    to_char(data_inicio, 'YYYY-MM-DD') AS data_inicio,
+    to_char(gerado_ate, 'YYYY-MM-DD') AS gerado_ate,
+    ativa,
+    created_at
+`;
+
+function formatarEntradaAutomatica(regra) {
+
+    return {
+        id: regra.id,
+        descricao: regra.descricao,
+        categoria: regra.categoria,
+        carteira: regra.carteira,
+        valor: regra.valor,
+        frequencia: regra.frequencia,
+        dia: Number(regra.dia),
+        data_inicio: regra.data_inicio,
+        ativa: regra.ativa,
+        created_at: regra.created_at,
+        // Próximo dia ainda não criado (as rotas geram antes de responder)
+        proxima: regra.ativa
+            ? proximoDiaProgramado(regra, inicioPendente(regra))
+            : null
+    };
+}
+
+/**
+ * Cria em Transac as entradas dos dias programados que já
+ * chegaram. Seguro para chamadas simultâneas: as regras
+ * ficam travadas na transação e o índice único impede
+ * duas entradas da mesma regra no mesmo dia.
+ */
+async function gerarEntradasAutomaticas(usuarioId) {
+    const hoje = hojeNoFuso();
+    const cliente = await pool.connect();
+
+    try {
+        await cliente.query("BEGIN");
+
+        const regras =
+            await cliente.query(
+                `
+                SELECT ${CAMPOS_ENTRADA_AUTOMATICA}
+
+                FROM entradas_automaticas
+
+                WHERE user_id = $1
+                AND ativa = TRUE
+                AND data_inicio <= $2::date
+                AND (gerado_ate IS NULL OR gerado_ate < $2::date)
+
+                ORDER BY id
+
+                FOR UPDATE
+                `,
+                [
+                    usuarioId,
+                    hoje
+                ]
+            );
+
+        let criadas = 0;
+
+        for (const regra of regras.rows) {
+            let dia = inicioPendente(regra);
+
+            for (
+                let i = 0;
+                i < MAXIMO_DIAS_GERACAO && dia <= hoje;
+                i++
+            ) {
+                if (caiNoDia(regra, dia)) {
+                    const resultado =
+                        await cliente.query(
+                            `
+                            INSERT INTO Transac
+                            (
+                                tipo,
+                                valor,
+                                categoria,
+                                carteira,
+                                data,
+                                user_id,
+                                entrada_automatica_id,
+                                ocorrencia
+                            )
+
+                            VALUES
+                            ('ENTRADA', $1, $2, $3, $4, $5, $6, $7)
+
+                            ON CONFLICT (entrada_automatica_id, ocorrencia)
+                                WHERE entrada_automatica_id IS NOT NULL
+                                DO NOTHING
+                            `,
+                            [
+                                regra.valor,
+                                regra.categoria,
+                                regra.carteira,
+                                // Meio-dia em Brasília, como as entradas manuais
+                                `${dia}T15:00:00.000Z`,
+                                usuarioId,
+                                regra.id,
+                                dia
+                            ]
+                        );
+
+                    criadas += resultado.rowCount;
+                }
+
+                dia = somarDias(dia, 1);
+            }
+
+            await cliente.query(
+                `
+                UPDATE entradas_automaticas
+
+                SET gerado_ate = $1::date
+
+                WHERE id = $2
+                `,
+                [
+                    hoje,
+                    regra.id
+                ]
+            );
+        }
+
+        await cliente.query("COMMIT");
+
+        return criadas;
+
+    } catch (erro) {
+        await cliente.query("ROLLBACK").catch(() => {});
+        throw erro;
+
+    } finally {
+        cliente.release();
+    }
+}
+
+// Gera as entradas sem impedir a resposta se algo falhar
+async function gerarEntradasComSeguranca(usuarioId) {
+    try {
+        await gerarEntradasAutomaticas(usuarioId);
+    } catch (erro) {
+        console.error(
+            "Erro ao gerar entradas automáticas:",
+            erro
+        );
+    }
+}
+
+function validarEntradaAutomatica(dados) {
+    const descricao =
+        textoObrigatorio(
+            dados.descricao,
+            LIMITE_DESCRICAO_ENTRADA
+        );
+
+    if (!descricao) {
+        return { erro: "Descrição inválida" };
+    }
+
+    const categoria =
+        textoObrigatorio(
+            dados.categoria,
+            LIMITE_CATEGORIA
+        );
+
+    if (!categoria) {
+        return { erro: "Categoria inválida" };
+    }
+
+    const carteira =
+        dados.carteira ?? "DINHEIRO";
+
+    if (!CARTEIRAS.includes(carteira)) {
+        return { erro: "Saldo inválido" };
+    }
+
+    const valor = Number(dados.valor);
+
+    if (
+        !Number.isFinite(valor) ||
+        valor <= 0 ||
+        valor > VALOR_MAXIMO
+    ) {
+        return { erro: "Valor inválido" };
+    }
+
+    if (!FREQUENCIAS.includes(dados.frequencia)) {
+        return { erro: "Frequência inválida" };
+    }
+
+    const dia = Number(dados.dia);
+    const mensal = dados.frequencia === "MENSAL";
+
+    if (
+        !Number.isInteger(dia) ||
+        dia < (mensal ? 1 : 0) ||
+        dia > (mensal ? 31 : 6)
+    ) {
+        return {
+            erro: mensal
+                ? "Escolha um dia do mês entre 1 e 31"
+                : "Escolha um dia da semana"
+        };
+    }
+
+    const dataInicio = dados.data_inicio;
+
+    if (
+        !diaValido(dataInicio) ||
+        dataInicio < "2000-01-01" ||
+        dataInicio > somarDias(hojeNoFuso(), 3660)
+    ) {
+        return { erro: "Data de início inválida" };
+    }
+
+    return {
+        dados: {
+            descricao,
+            categoria,
+            carteira,
+            valor: Math.round(valor * 100) / 100,
+            frequencia: dados.frequencia,
+            dia,
+            dataInicio
+        }
+    };
+}
+
+
+// =====================================================
+// LISTAR ENTRADAS AUTOMÁTICAS
+// =====================================================
+
+app.get(
+    "/recurring-incomes",
+    autenticarUsuario,
+    async (req, res) => {
+        try {
+            await gerarEntradasComSeguranca(req.usuarioId);
+
+            const resultado =
+                await pool.query(
+                    `
+                    SELECT ${CAMPOS_ENTRADA_AUTOMATICA}
+
+                    FROM entradas_automaticas
+
+                    WHERE user_id = $1
+
+                    ORDER BY created_at DESC, id DESC
+                    `,
+                    [
+                        req.usuarioId
+                    ]
+                );
+
+            return res.status(200).json(
+                resultado.rows.map(formatarEntradaAutomatica)
+            );
+
+        } catch (erro) {
+            console.error(
+                "Erro ao buscar entradas automáticas:",
+                erro
+            );
+
+            return res.status(500).json({
+                erro:
+                    "Erro ao buscar entradas automáticas"
+            });
+        }
+    }
+);
+
+
+// =====================================================
+// CADASTRAR ENTRADA AUTOMÁTICA
+// =====================================================
+
+app.post(
+    "/recurring-incomes",
+    autenticarUsuario,
+    async (req, res) => {
+        const validacao =
+            validarEntradaAutomatica(req.body || {});
+
+        if (validacao.erro) {
+            return res.status(400).json({
+                erro: validacao.erro
+            });
+        }
+
+        const {
+            descricao,
+            categoria,
+            carteira,
+            valor,
+            frequencia,
+            dia,
+            dataInicio
+        } = validacao.dados;
+
+        try {
+            const resultado =
+                await pool.query(
+                    `
+                    INSERT INTO entradas_automaticas
+                    (
+                        user_id,
+                        descricao,
+                        categoria,
+                        carteira,
+                        valor,
+                        frequencia,
+                        dia,
+                        data_inicio
+                    )
+
+                    VALUES
+                    ($1, $2, $3, $4, $5, $6, $7, $8)
+
+                    RETURNING ${CAMPOS_ENTRADA_AUTOMATICA}
+                    `,
+                    [
+                        req.usuarioId,
+                        descricao,
+                        categoria,
+                        carteira,
+                        valor,
+                        frequencia,
+                        dia,
+                        dataInicio
+                    ]
+                );
+
+            // Se o primeiro dia já chegou, a entrada aparece na hora
+            await gerarEntradasComSeguranca(req.usuarioId);
+
+            const regra =
+                await pool.query(
+                    `
+                    SELECT ${CAMPOS_ENTRADA_AUTOMATICA}
+
+                    FROM entradas_automaticas
+
+                    WHERE id = $1
+                    `,
+                    [
+                        resultado.rows[0].id
+                    ]
+                );
+
+            return res.status(201).json({
+                mensagem:
+                    "Entrada automática cadastrada com sucesso",
+
+                entradaAutomatica:
+                    formatarEntradaAutomatica(regra.rows[0])
+            });
+
+        } catch (erro) {
+            console.error(
+                "Erro ao cadastrar entrada automática:",
+                erro
+            );
+
+            return res.status(500).json({
+                erro:
+                    "Erro ao cadastrar entrada automática"
+            });
+        }
+    }
+);
+
+
+// =====================================================
+// PAUSAR / RETOMAR ENTRADA AUTOMÁTICA
+//
+// Ao retomar, os dias em que ela ficou pausada não são
+// criados: ela volta a valer a partir de hoje.
+// =====================================================
+
+app.patch(
+    "/recurring-incomes/:id",
+    autenticarUsuario,
+    async (req, res) => {
+        const id = idValido(req.params.id);
+        const ativa = (req.body || {}).ativa;
+
+        if (!id || typeof ativa !== "boolean") {
+            return res.status(400).json({
+                erro: "Dados inválidos"
+            });
+        }
+
+        try {
+            const ontem =
+                somarDias(hojeNoFuso(), -1);
+
+            const resultado =
+                await pool.query(
+                    `
+                    UPDATE entradas_automaticas
+
+                    SET
+                        ativa = $1,
+                        gerado_ate = CASE
+                            WHEN $1 AND NOT ativa
+                            THEN GREATEST(COALESCE(gerado_ate, $4::date), $4::date)
+                            ELSE gerado_ate
+                        END
+
+                    WHERE id = $2
+                    AND user_id = $3
+
+                    RETURNING ${CAMPOS_ENTRADA_AUTOMATICA}
+                    `,
+                    [
+                        ativa,
+                        id,
+                        req.usuarioId,
+                        ontem
+                    ]
+                );
+
+            if (resultado.rowCount === 0) {
+                return res.status(404).json({
+                    erro: "Entrada automática não encontrada"
+                });
+            }
+
+            await gerarEntradasComSeguranca(req.usuarioId);
+
+            const regra =
+                await pool.query(
+                    `
+                    SELECT ${CAMPOS_ENTRADA_AUTOMATICA}
+
+                    FROM entradas_automaticas
+
+                    WHERE id = $1
+                    `,
+                    [
+                        id
+                    ]
+                );
+
+            return res.status(200).json({
+                mensagem: ativa
+                    ? "Entrada automática retomada"
+                    : "Entrada automática pausada",
+
+                entradaAutomatica:
+                    formatarEntradaAutomatica(regra.rows[0])
+            });
+
+        } catch (erro) {
+            console.error(
+                "Erro ao atualizar entrada automática:",
+                erro
+            );
+
+            return res.status(500).json({
+                erro:
+                    "Erro ao atualizar entrada automática"
+            });
+        }
+    }
+);
+
+
+// =====================================================
+// EXCLUIR ENTRADA AUTOMÁTICA
+//
+// As entradas que já caíram continuam no histórico.
+// =====================================================
+
+app.delete(
+    "/recurring-incomes/:id",
+    autenticarUsuario,
+    async (req, res) => {
+        const id = idValido(req.params.id);
+
+        if (!id) {
+            return res.status(400).json({
+                erro: "Entrada automática inválida"
+            });
+        }
+
+        try {
+            const resultado =
+                await pool.query(
+                    `
+                    DELETE FROM entradas_automaticas
+
+                    WHERE id = $1
+                    AND user_id = $2
+
+                    RETURNING id
+                    `,
+                    [
+                        id,
+                        req.usuarioId
+                    ]
+                );
+
+            if (resultado.rowCount === 0) {
+                return res.status(404).json({
+                    erro: "Entrada automática não encontrada"
+                });
+            }
+
+            return res.status(200).json({
+                mensagem:
+                    "Entrada automática excluída"
+            });
+
+        } catch (erro) {
+            console.error(
+                "Erro ao excluir entrada automática:",
+                erro
+            );
+
+            return res.status(500).json({
+                erro:
+                    "Erro ao excluir entrada automática"
+            });
+        }
+    }
+);
+
+
+// =====================================================
 // HEALTH CHECK
 // =====================================================
 //
@@ -3394,7 +4112,7 @@ app.get("/health", async (req, res) => {
 // /saidas), então não colidem com as rotas de API acima.
 
 app.get(
-    /^(?!\/(me|transactions|installments|lists|list-items|notes|health)(\/|$)).*/,
+    /^(?!\/(me|transactions|installments|recurring-incomes|lists|list-items|notes|health)(\/|$)).*/,
     (req, res) => {
         res.sendFile(
             path.join(

@@ -30,6 +30,11 @@ export function TransactionRow({ styles, transacao, onDeleted }: TransactionRowP
         <span className={styles['texto-categoria']}>
           <span className={styles['nome-categoria']}>{categoria}</span>
           {parcela ? <span className={styles.parcela}>{parcela}</span> : null}
+          {transacao.entrada_automatica_id ? (
+            <span className={styles.parcela}>
+              Entrada automática{transacao.entrada_automatica_descricao ? ` · ${transacao.entrada_automatica_descricao}` : ''}
+            </span>
+          ) : null}
           {transacao.carteira && transacao.carteira !== 'DINHEIRO' ? (
             <span className={`selo ${styles['selo-carteira']}`}>{nomeCarteira(transacao.carteira)}</span>
           ) : null}

@@ -19,6 +19,7 @@ interface PaginaMenu {
 const PAGINAS: PaginaMenu[] = [
   { para: '/principal', texto: 'Início', icone: 'inicio', prefixos: ['/principal'] },
   { para: '/historico', texto: 'Histórico', icone: 'historico', prefixos: ['/historico'] },
+  { para: '/entradas', texto: 'Entradas', icone: 'seta-entrada', prefixos: ['/entradas'] },
   { para: '/saidas', texto: 'Saídas', icone: 'seta-saida', prefixos: ['/saidas'] },
   {
     para: '/anotacoes',
