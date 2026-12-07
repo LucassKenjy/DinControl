@@ -2,20 +2,47 @@
    DINCONTROL - DASHBOARD
 ===================================================== */
 
+.visaoGeral,
 .grade {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    grid-template-areas:
-        "saldo    saldo    resumo"
-        "previsao previsao previsao"
-        "mensal  mensal  saida"
-        "invest  invest  ultimas";
     gap: 20px;
 }
 
-.area-saldo { grid-area: saldo; }
+.visaoGeral {
+    grid-template-columns: minmax(0, 1fr);
+    margin-bottom: 28px;
+}
+
+.grade {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-areas:
+        "filtros filtros filtros"
+        "resumo  resumo  resumo"
+        "mensal  mensal  saida"
+        "invest  invest  ultimas";
+}
+
+.cabecalhoMensal {
+    grid-area: filtros;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-top: 16px;
+    border-top: 1px solid var(--borda);
+}
+
+.filtros {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 8px 12px;
+}
+
+.filtros :global(.campo) { margin: 0; }
+
 .area-resumo { grid-area: resumo; }
-.area-previsao { grid-area: previsao; }
 .area-mensal { grid-area: mensal; }
 .area-saida { grid-area: saida; }
 .area-investimento { grid-area: invest; }
@@ -36,6 +63,7 @@
 
 .area-resumo {
     display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 12px;
 }
 
@@ -205,16 +233,11 @@
     .grade {
         grid-template-columns: repeat(2, minmax(0, 1fr));
         grid-template-areas:
-            "saldo   saldo"
+            "filtros filtros"
             "resumo  resumo"
-            "previsao previsao"
             "mensal  mensal"
             "invest  invest"
             "saida   ultimas";
-    }
-
-    .area-resumo {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 }
 
@@ -222,9 +245,8 @@
     .grade {
         grid-template-columns: minmax(0, 1fr);
         grid-template-areas:
-            "saldo"
+            "filtros"
             "resumo"
-            "previsao"
             "mensal"
             "saida"
             "invest"
@@ -240,6 +262,3 @@
         min-height: 220px;
     }
 }
-
-.filtros { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; padding: 1rem; margin-bottom: 1.5rem; }
-.filtros .campo { margin: 0; }
