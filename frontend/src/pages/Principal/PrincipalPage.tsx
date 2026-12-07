@@ -7,11 +7,15 @@ import { Icone } from '../../components/ui/Icone'
 import type { NomeIcone } from '../../components/ui/Icone'
 import { TransactionForm } from '../../components/transactions/TransactionForm'
 import { BalanceCard } from '../../components/transactions/BalanceCard'
+import { ForecastCard } from '../../components/transactions/ForecastCard'
 import { MonthlyChart } from '../../components/transactions/charts/MonthlyChart'
 import { ExpenseChart } from '../../components/transactions/charts/ExpenseChart'
 import { InvestmentChart } from '../../components/transactions/charts/InvestmentChart'
 import { useAuth } from '../../context/AuthContext'
 import { buscarTransacoes } from '../../api/transactions'
+import { buscarEntradasAutomaticas } from '../../api/recurringIncomes'
+import { calcularPrevisao, mesSeguinte } from '../../utils/forecast'
+import type { RecurringIncome } from '../../types/recurringIncome'
 import { calcularSaldosPorCarteira, calcularTotais } from '../../utils/totals'
 import { chaveData, formatarMoeda } from '../../utils/formatters'
 import { formatarCategoria } from '../../types/category'
@@ -64,6 +68,7 @@ export function PrincipalPage() {
   const { usuario } = useAuth()
 
   const [transacoes, setTransacoes] = useState<Transaction[]>([])
+  const [regras, setRegras] = useState<RecurringIncome[]>([])
   const [mes, setMes] = useState(() => chaveData(new Date()).slice(0, 7))
   // Firefox e Safari exibem type="month" como texto livre: o filtro só muda com um mês completo.
   const [mesDigitado, setMesDigitado] = useState(mes)
@@ -73,7 +78,15 @@ export function PrincipalPage() {
 
   const carregarDashboard = useCallback(async () => {
     try {
-      const resultado = await buscarTransacoes()
+      // Sem as regras, a previsão mostra só as parcelas; o resto do dashboard segue normal
+      const [listaRegras, resultado] = await Promise.all([
+        buscarEntradasAutomaticas().catch((erro) => {
+          console.error('Erro ao carregar entradas automáticas:', erro)
+          return [] as RecurringIncome[]
+        }),
+        buscarTransacoes(),
+      ])
+      setRegras(listaRegras)
       setTransacoes(resultado)
     } catch (erro) {
       console.error('Erro ao carregar dashboard:', erro)
@@ -91,6 +104,11 @@ export function PrincipalPage() {
   // VA/VR e vale: saldo acumulado de todas as datas, porque o vale que sobra continua no cartão.
   const saldos = useMemo(() => calcularSaldosPorCarteira(transacoes), [transacoes])
   const saldoDoMes = useMemo(() => calcularSaldosPorCarteira(filtradas).DINHEIRO, [filtradas])
+  // Previsão sempre do mês que vem (a partir de hoje), não do mês de referência
+  const previsao = useMemo(
+    () => calcularPrevisao(transacoes, regras, mesSeguinte(chaveData(new Date()).slice(0, 7))),
+    [transacoes, regras],
+  )
   const usaBeneficio = (carteira: 'VA_VR' | 'TRANSPORTE') =>
     transacoes.some((transacao) => transacao.carteira === carteira)
   const beneficios = (['VA_VR', 'TRANSPORTE'] as const)
@@ -154,6 +172,8 @@ export function PrincipalPage() {
               variante="investimento"
             />
           </section>
+
+          <ForecastCard className={styles['area-previsao']} previsao={previsao} />
 
           <section className={`cartao ${styles['area-mensal']}`}>
             <div className="cartao__cabecalho">

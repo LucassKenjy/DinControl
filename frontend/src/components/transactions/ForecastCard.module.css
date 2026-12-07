@@ -1,0 +1,140 @@
+/* =====================================================
+   DINCONTROL - PREVISÃO DO PRÓXIMO MÊS
+===================================================== */
+
+.previsao {
+    display: flex;
+    flex-direction: column;
+}
+
+.numeros {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.numero {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+
+    padding: 14px 16px;
+
+    border-radius: var(--raio);
+    border: 1px solid var(--borda);
+    background: rgba(255, 255, 255, 0.03);
+}
+
+.numero strong {
+    font-size: 20px;
+    font-weight: 700;
+}
+
+.destaque {
+    border-color: var(--borda-forte);
+    background: rgba(31, 107, 255, 0.1);
+}
+
+.rotulo {
+    font-size: 13px;
+    color: var(--texto-suave);
+}
+
+.detalhe {
+    font-size: 12px;
+    color: var(--texto-fraco);
+}
+
+.lista {
+    display: flex;
+    flex-direction: column;
+
+    margin-top: 16px;
+}
+
+.lista li {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+
+    padding: 10px 2px;
+
+    border-top: 1px solid var(--borda);
+
+    font-size: 14px;
+}
+
+.dia {
+    font-size: 13px;
+    color: var(--texto-suave);
+}
+
+.descricao {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    min-width: 0;
+}
+
+.nome {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.origem {
+    flex-shrink: 0;
+
+    padding: 2px 8px;
+
+    border-radius: 999px;
+
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--texto-suave);
+    background: rgba(255, 255, 255, 0.07);
+}
+
+.lista li.mais {
+    display: block;
+
+    font-size: 13px;
+    color: var(--texto-fraco);
+}
+
+.vazio {
+    margin-top: 16px;
+
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--texto-suave);
+}
+
+@media (max-width: 760px) {
+    .numeros {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 8px;
+    }
+
+    .numero {
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: space-between;
+        column-gap: 12px;
+    }
+
+    .numero strong {
+        font-size: 18px;
+    }
+
+    .detalhe {
+        flex-basis: 100%;
+    }
+
+    .origem {
+        display: none;
+    }
+}
