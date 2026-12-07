@@ -23,7 +23,7 @@ import { nomeCarteira } from '../../types/transaction'
 import type { Transaction } from '../../types/transaction'
 
 const QUANTIDADE_ULTIMAS = 5
-const FORMATO_MES = /^\d{4}-(0[1-9]|1[0-2])$/
+const FORMATO_MES = /^(?!0000)\d{4}-(0[1-9]|1[0-2])$/
 
 function primeiroNome(nome: string | undefined): string {
   return String(nome || '').trim().split(/\s+/)[0] || ''
@@ -136,6 +136,12 @@ export function PrincipalPage() {
     }
   }
 
+  function navegarMes(deslocamento: number) {
+    const data = new Date(`${mes}-01T12:00:00Z`)
+    data.setUTCMonth(data.getUTCMonth() + deslocamento)
+    selecionarMes(data.toISOString().slice(0, 7))
+  }
+
   return (
     <>
       {carregando ? <LoadingScreen /> : null}
@@ -159,13 +165,31 @@ export function PrincipalPage() {
           <header className={styles.cabecalhoMensal}>
             <h2 className="cartao__titulo" id="tituloResumoMensal">Resumo mensal</h2>
             <div className={styles.filtros}>
-              <div className="campo">
-                <label htmlFor="mesDashboard" className="campo__rotulo">Mês de referência</label>
-                <input id="mesDashboard" className="entrada" type="month" placeholder="AAAA-MM" value={mesDigitado}
-                  onChange={(event) => selecionarMes(event.target.value)}
-                  onBlur={() => setMesDigitado(mes)} />
+              <div className={styles.navegadorMes} role="group" aria-label="Mês de referência">
+                <button type="button" aria-label="Mês anterior" disabled={mes === '0001-01'}
+                  onClick={() => navegarMes(-1)}>
+                  <Icone nome="seta-esquerda" />
+                </button>
+                <details className={styles.seletorMes}>
+                  <summary aria-label={`Escolher mês. Mês de referência: ${periodo}`}>
+                    <Icone nome="calendario" />
+                    <span aria-live="polite">{periodo.charAt(0).toUpperCase() + periodo.slice(1)}</span>
+                  </summary>
+                  <div className={styles.campoMes}>
+                    <label htmlFor="mesDashboard" className="campo__rotulo">Mês de referência</label>
+                    <input id="mesDashboard" className="entrada" type="month" placeholder="AAAA-MM"
+                      min="0001-01" max="9999-12" value={mesDigitado}
+                      onChange={(event) => selecionarMes(event.target.value)}
+                      onBlur={() => setMesDigitado(mes)} />
+                  </div>
+                </details>
+                <button type="button" aria-label="Próximo mês" disabled={mes === '9999-12'}
+                  onClick={() => navegarMes(1)}>
+                  <Icone nome="seta-direita" />
+                </button>
               </div>
-              <button type="button" className="botao" onClick={() => selecionarMes(hoje.slice(0, 7))}>Mês atual</button>
+              <button type="button" className={styles.mesAtual}
+                onClick={() => selecionarMes(chaveData(new Date()).slice(0, 7))}>Mês atual</button>
             </div>
           </header>
 
