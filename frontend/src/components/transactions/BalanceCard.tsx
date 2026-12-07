@@ -8,23 +8,25 @@ export interface SaldoBeneficio {
 }
 
 interface BalanceCardProps {
-  /** Saldo da conta / dinheiro, de todas as transações. */
+  /** Saldo da conta / dinheiro no mês de referência. */
   saldo: number
+  /** Mês de referência por extenso, ex.: "dezembro de 2026". */
+  periodo?: string
   /** Saldo da conta abaixo de zero. */
   negativo: boolean
-  /** Saldos separados dos benefícios (VA/VR, vale-combustível...). */
+  /** Saldos acumulados dos benefícios (VA/VR, vale-combustível...). */
   beneficios?: SaldoBeneficio[]
   className?: string
 }
 
-/** Destaque do saldo geral (todas as transações), com o mascote do DinControl. */
-export function BalanceCard({ saldo, negativo, beneficios = [], className }: BalanceCardProps) {
+/** Destaque do saldo do mês em conta, com o mascote do DinControl. */
+export function BalanceCard({ saldo, periodo, negativo, beneficios = [], className }: BalanceCardProps) {
   return (
     <section className={['cartao', styles.saldo, className].filter(Boolean).join(' ')}>
       <div className={styles.info}>
         <div className={styles.rotulo}>
           <Icone nome="carteira" />
-          Saldo geral em conta
+          {periodo ? `Saldo em conta · ${periodo}` : 'Saldo em conta'}
         </div>
 
         <div

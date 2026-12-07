@@ -3898,6 +3898,123 @@ app.post(
 
 
 // =====================================================
+// EDITAR ENTRADA AUTOMÁTICA
+//
+// Vale para as próximas entradas. As que já caíram ficam
+// como estão no histórico.
+// =====================================================
+
+app.put(
+    "/recurring-incomes/:id",
+    autenticarUsuario,
+    async (req, res) => {
+        const id = idValido(req.params.id);
+
+        if (!id) {
+            return res.status(400).json({
+                erro: "Entrada automática inválida"
+            });
+        }
+
+        const validacao =
+            validarEntradaAutomatica(req.body || {});
+
+        if (validacao.erro) {
+            return res.status(400).json({
+                erro: validacao.erro
+            });
+        }
+
+        const {
+            descricao,
+            categoria,
+            carteira,
+            valor,
+            frequencia,
+            dia,
+            dataInicio
+        } = validacao.dados;
+
+        try {
+            const resultado =
+                await pool.query(
+                    `
+                    UPDATE entradas_automaticas
+
+                    SET
+                        descricao = $1,
+                        categoria = $2,
+                        carteira = $3,
+                        valor = $4,
+                        frequencia = $5,
+                        dia = $6,
+                        data_inicio = $7
+
+                    WHERE id = $8
+                    AND user_id = $9
+
+                    RETURNING id
+                    `,
+                    [
+                        descricao,
+                        categoria,
+                        carteira,
+                        valor,
+                        frequencia,
+                        dia,
+                        dataInicio,
+                        id,
+                        req.usuarioId
+                    ]
+                );
+
+            if (resultado.rowCount === 0) {
+                return res.status(404).json({
+                    erro: "Entrada automática não encontrada"
+                });
+            }
+
+            // Se a regra nova já vale para hoje, a entrada aparece na hora
+            await gerarEntradasComSeguranca(req.usuarioId);
+
+            const regra =
+                await pool.query(
+                    `
+                    SELECT ${CAMPOS_ENTRADA_AUTOMATICA}
+
+                    FROM entradas_automaticas
+
+                    WHERE id = $1
+                    `,
+                    [
+                        id
+                    ]
+                );
+
+            return res.status(200).json({
+                mensagem:
+                    "Entrada automática atualizada",
+
+                entradaAutomatica:
+                    formatarEntradaAutomatica(regra.rows[0])
+            });
+
+        } catch (erro) {
+            console.error(
+                "Erro ao editar entrada automática:",
+                erro
+            );
+
+            return res.status(500).json({
+                erro:
+                    "Erro ao editar entrada automática"
+            });
+        }
+    }
+);
+
+
+// =====================================================
 // PAUSAR / RETOMAR ENTRADA AUTOMÁTICA
 //
 // Ao retomar, os dias em que ela ficou pausada não são

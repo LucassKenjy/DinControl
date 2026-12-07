@@ -22,3 +22,10 @@ export function alterarEntradaAutomatica(id: number, ativa: boolean) {
 export function excluirEntradaAutomatica(id: number) {
   return apiRequest<{ mensagem: string }>(`/recurring-incomes/${id}`, { method: 'DELETE' })
 }
+
+export function atualizarEntradaAutomatica(id: number, payload: NewRecurringIncomePayload) {
+  return apiRequest<{ mensagem: string; entradaAutomatica: RecurringIncome }>(`/recurring-incomes/${id}`, {
+    method: 'PUT',
+    body: payload,
+  })
+}

@@ -84,6 +84,13 @@ export function EntradasPage() {
     mostrarSucesso('Entrada automática excluída.')
   }
 
+  async function aoEditarRegra(regraEditada: RecurringIncome) {
+    setRegras((lista) => lista.map((r) => (r.id === regraEditada.id ? regraEditada : r)))
+    mostrarSucesso('Entrada automática atualizada.')
+    // A regra nova pode ter criado a entrada de hoje
+    setTransacoes(await buscarTransacoes())
+  }
+
   async function alternar(regra: RecurringIncome) {
     setAlterando(regra.id)
 
@@ -113,7 +120,7 @@ export function EntradasPage() {
       <AppLayout
         titulo="Entradas"
         subtitulo="Suas entradas do mês e as que caem sozinhas"
-        acoes={<RecurringIncomeForm onCreated={carregar} />}
+        acoes={<RecurringIncomeForm onSaved={carregar} />}
         feedback={feedback}
       >
         {erroCarregamento ? (
@@ -202,12 +209,14 @@ export function EntradasPage() {
                       </p>
                     </div>
 
-                    <DeleteRecurringIncomeButton
-                      className={styles['compra-excluir']}
-                      recurringIncomeId={regra.id}
-                      descricao={regra.descricao}
-                      onDeleted={aoExcluirRegra}
-                    />
+                    <div className={entradasStyles.acoes}>
+                      <RecurringIncomeForm regra={regra} onSaved={aoEditarRegra} />
+                      <DeleteRecurringIncomeButton
+                        recurringIncomeId={regra.id}
+                        descricao={regra.descricao}
+                        onDeleted={aoExcluirRegra}
+                      />
+                    </div>
                   </div>
 
                   <div className={`${styles['compra-rodape']} ${entradasStyles.rodape}`}>

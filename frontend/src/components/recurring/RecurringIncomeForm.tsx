@@ -9,13 +9,17 @@ import { CATEGORIAS_ENTRADA, CATEGORIA_PERSONALIZADA } from '../../types/categor
 import { CARTEIRAS } from '../../types/transaction'
 import type { Carteira } from '../../types/transaction'
 import { DIAS_SEMANA, descreverFrequencia } from '../../types/recurringIncome'
-import type { Frequencia } from '../../types/recurringIncome'
-import { cadastrarEntradaAutomatica } from '../../api/recurringIncomes'
+import type { Frequencia, RecurringIncome } from '../../types/recurringIncome'
+import { atualizarEntradaAutomatica, cadastrarEntradaAutomatica } from '../../api/recurringIncomes'
 import { ApiError } from '../../api/client'
 import formStyles from '../installments/InstallmentForm.module.css'
 
 interface RecurringIncomeFormProps {
-  onCreated: () => void | Promise<void>
+  /** Chamado depois de salvar, com a regra como ficou no servidor. */
+  onSaved: (regra: RecurringIncome) => void | Promise<void>
+  /** Quando informado, o formulário edita esta regra (botão de lápis). */
+  regra?: RecurringIncome
+  className?: string
 }
 
 interface FormState {
@@ -34,8 +38,27 @@ const LIMITE_DESCRICAO = 120
 /** Tempo mostrando o sucesso antes de fechar o modal. */
 const ATRASO_FECHAR = 700
 
-function estadoInicial(): FormState {
+function estadoInicial(regra?: RecurringIncome): FormState {
   const hoje = new Date()
+
+  if (regra) {
+    const categoriaConhecida = CATEGORIAS_ENTRADA.some(
+      (opcao) => opcao.value === regra.categoria && opcao.value !== CATEGORIA_PERSONALIZADA,
+    )
+    const mensal = regra.frequencia === 'MENSAL'
+
+    return {
+      descricao: regra.descricao,
+      valor: String(Number(regra.valor)),
+      carteira: regra.carteira,
+      frequencia: regra.frequencia,
+      diaMes: mensal ? String(regra.dia) : String(hoje.getDate()),
+      diaSemana: mensal ? String(hoje.getDay()) : String(regra.dia),
+      categoria: categoriaConhecida ? regra.categoria : CATEGORIA_PERSONALIZADA,
+      categoriaPersonalizada: categoriaConhecida ? '' : regra.categoria,
+      inicio: regra.data_inicio,
+    }
+  }
 
   return {
     descricao: '',
@@ -50,10 +73,11 @@ function estadoInicial(): FormState {
   }
 }
 
-/** Botão "Nova entrada automática" e o modal de cadastro. */
-export function RecurringIncomeForm({ onCreated }: RecurringIncomeFormProps) {
+/** Botão "Nova entrada automática" (ou o lápis de editar) e o modal. */
+export function RecurringIncomeForm({ onSaved, regra, className }: RecurringIncomeFormProps) {
+  const editando = Boolean(regra)
   const [aberto, setAberto] = useState(false)
-  const [dados, setDados] = useState<FormState>(estadoInicial)
+  const [dados, setDados] = useState<FormState>(() => estadoInicial(regra))
   const [mensagem, setMensagem] = useState('')
   const [erro, setErro] = useState(false)
   const [salvando, setSalvando] = useState(false)
@@ -69,7 +93,7 @@ export function RecurringIncomeForm({ onCreated }: RecurringIncomeFormProps) {
   }
 
   function abrir() {
-    setDados(estadoInicial())
+    setDados(estadoInicial(regra))
     setMensagem('')
     setSalvando(false)
     setAberto(true)
@@ -117,25 +141,29 @@ export function RecurringIncomeForm({ onCreated }: RecurringIncomeFormProps) {
 
     setSalvando(true)
 
-    try {
-      await cadastrarEntradaAutomatica({
-        descricao: dados.descricao.trim(),
-        categoria: categoriaResolvida(),
-        carteira: dados.carteira,
-        valor,
-        frequencia: dados.frequencia,
-        dia,
-        data_inicio: dados.inicio,
-      })
+    const payload = {
+      descricao: dados.descricao.trim(),
+      categoria: categoriaResolvida(),
+      carteira: dados.carteira,
+      valor,
+      frequencia: dados.frequencia,
+      dia,
+      data_inicio: dados.inicio,
+    }
 
-      setMensagem('Entrada automática cadastrada!')
+    try {
+      const { entradaAutomatica } = regra
+        ? await atualizarEntradaAutomatica(regra.id, payload)
+        : await cadastrarEntradaAutomatica(payload)
+
+      setMensagem(regra ? 'Entrada automática atualizada!' : 'Entrada automática cadastrada!')
       setErro(false)
-      await onCreated()
+      await onSaved(entradaAutomatica)
       setTimeout(fechar, ATRASO_FECHAR)
     } catch (erroRequisicao) {
-      console.error('Erro ao cadastrar entrada automática:', erroRequisicao)
+      console.error('Erro ao salvar entrada automática:', erroRequisicao)
       mostrarErro(
-        erroRequisicao instanceof ApiError ? erroRequisicao.message : 'Erro ao cadastrar entrada automática.',
+        erroRequisicao instanceof ApiError ? erroRequisicao.message : 'Erro ao salvar entrada automática.',
       )
       setSalvando(false)
     }
@@ -145,23 +173,38 @@ export function RecurringIncomeForm({ onCreated }: RecurringIncomeFormProps) {
     ? `${formatarMoeda(valor)} · ${descreverFrequencia(dados.frequencia, dia).toLowerCase()}`
     : null
 
-  // Começando no passado, os dias que já passaram também viram entradas
-  if (resumo && inicioValido && dados.inicio < chaveData(new Date())) {
+  // Começando no passado, os dias que já passaram também viram entradas.
+  // Na edição, as entradas que já caíram ficam como estão.
+  if (resumo && editando) {
+    resumo += ' · vale para as próximas entradas; as que já caíram não mudam'
+  } else if (resumo && inicioValido && dados.inicio < chaveData(new Date())) {
     resumo += ' · as entradas desde a data de início também serão criadas'
   }
 
   return (
     <>
-      <button className="botao botao--primario" id="abrirEntradaAutomatica" type="button" onClick={abrir}>
-        <Icone nome="mais" />
-        Nova entrada automática
-      </button>
+      {regra ? (
+        <button
+          type="button"
+          className={['botao-icone', className].filter(Boolean).join(' ')}
+          aria-label={`Editar ${regra.descricao}`}
+          title="Editar entrada automática"
+          onClick={abrir}
+        >
+          <Icone nome="lapis" />
+        </button>
+      ) : (
+        <button className="botao botao--primario" id="abrirEntradaAutomatica" type="button" onClick={abrir}>
+          <Icone nome="mais" />
+          Nova entrada automática
+        </button>
+      )}
 
       {aberto ? (
         <Modal
-          titulo="Nova entrada automática"
+          titulo={editando ? 'Editar entrada automática' : 'Nova entrada automática'}
           descricao="No dia programado, a entrada é somada ao saldo sozinha."
-          textoConfirmar={salvando ? 'Salvando...' : 'Confirmar'}
+          textoConfirmar={salvando ? 'Salvando...' : editando ? 'Salvar' : 'Confirmar'}
           confirmarDesabilitado={salvando}
           onConfirmar={aoConfirmar}
           onCancelar={fechar}
