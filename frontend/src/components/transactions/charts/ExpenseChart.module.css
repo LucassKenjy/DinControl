@@ -76,3 +76,19 @@
     font-weight: 600;
     text-align: right;
 }
+
+@media (max-width: 760px) {
+    .legenda li {
+        gap: 8px;
+    }
+
+    .nome {
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .porcentagem,
+    .valor {
+        min-width: 0;
+    }
+}

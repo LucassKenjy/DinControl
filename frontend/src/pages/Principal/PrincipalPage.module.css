@@ -33,95 +33,6 @@
     border-top: 1px solid var(--borda);
 }
 
-.filtros {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 10px;
-}
-
-.navegadorMes {
-    display: flex;
-}
-
-.navegadorMes > button,
-.seletorMes > summary,
-.mesAtual {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    min-height: 36px;
-    padding: 0 10px;
-    border: 1px solid var(--azul-ciano);
-    background-color: color-mix(in srgb, var(--azul-ciano) 8%, transparent);
-    color: inherit;
-    font: inherit;
-    font-size: 13px;
-    font-weight: 600;
-    cursor: pointer;
-}
-
-.navegadorMes > button:first-child {
-    border-radius: 8px 0 0 8px;
-}
-
-.navegadorMes > button:last-child {
-    border-radius: 0 8px 8px 0;
-}
-
-.mesAtual {
-    border-radius: 8px;
-}
-
-.seletorMes {
-    position: relative;
-}
-
-.seletorMes > summary {
-    padding-inline: 8px;
-    border-inline: 0;
-    list-style: none;
-    white-space: nowrap;
-}
-
-.seletorMes > summary::-webkit-details-marker {
-    display: none;
-}
-
-.navegadorMes > button:disabled {
-    opacity: 0.5;
-    cursor: default;
-}
-
-.navegadorMes > button:hover:not(:disabled),
-.seletorMes > summary:hover,
-.mesAtual:hover {
-    background-color: color-mix(in srgb, var(--azul-ciano) 18%, transparent);
-}
-
-.filtros :is(button, summary):focus-visible {
-    outline: 2px solid var(--azul-ciano);
-    outline-offset: 2px;
-}
-
-.navegadorMes :global(.icone) {
-    width: 16px;
-    height: 16px;
-}
-
-.campoMes {
-    position: absolute;
-    z-index: 2;
-    top: calc(100% + 6px);
-    left: -20px;
-    width: 200px;
-    padding: 12px;
-    border: 1px solid var(--borda);
-    border-radius: 8px;
-    background: #0c1a36;
-}
-
 .area-resumo { grid-area: resumo; }
 .area-mensal { grid-area: mensal; }
 .area-saida { grid-area: saida; }
@@ -338,7 +249,52 @@
         grid-template-columns: minmax(0, 1fr);
     }
 
+    .area-mensal :global(.cartao__cabecalho) {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 8px;
+    }
+
     .barras {
-        min-height: 220px;
+        min-height: 200px;
+    }
+}
+
+@media (max-width: 560px) {
+    .visaoGeral {
+        gap: 12px;
+        margin-bottom: 18px;
+    }
+
+    .area-resumo {
+        gap: 8px;
+    }
+
+    .indicador {
+        gap: 10px;
+        padding: 10px 12px;
+    }
+
+    .indicador > div {
+        display: flex;
+        flex: 1;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 2px 8px;
+        min-width: 0;
+    }
+
+    .indicador-icone {
+        width: 32px;
+        height: 32px;
+    }
+
+    .indicador-valor {
+        font-size: 16px;
+    }
+
+    .vazio {
+        padding-block: 12px;
     }
 }

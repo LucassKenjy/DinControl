@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import styles from './PrincipalPage.module.css'
+import { MonthFilter } from '../../components/ui/MonthFilter'
 import { AppLayout } from '../../components/layout/AppLayout'
 import { LoadingScreen } from '../../components/layout/LoadingScreen'
 import { Icone } from '../../components/ui/Icone'
@@ -23,7 +24,6 @@ import { nomeCarteira } from '../../types/transaction'
 import type { Transaction } from '../../types/transaction'
 
 const QUANTIDADE_ULTIMAS = 5
-const FORMATO_MES = /^(?!0000)\d{4}-(0[1-9]|1[0-2])$/
 
 function primeiroNome(nome: string | undefined): string {
   return String(nome || '').trim().split(/\s+/)[0] || ''
@@ -70,8 +70,6 @@ export function PrincipalPage() {
   const [transacoes, setTransacoes] = useState<Transaction[]>([])
   const [regras, setRegras] = useState<RecurringIncome[]>([])
   const [mes, setMes] = useState(() => chaveData(new Date()).slice(0, 7))
-  // Firefox e Safari exibem type="month" como texto livre: o filtro só muda com um mês completo.
-  const [mesDigitado, setMesDigitado] = useState(mes)
   const filtradas = useMemo(() => transacoes.filter((t) => chaveData(t.data).slice(0, 7) === mes), [transacoes, mes])
   const periodo = new Date(`${mes}-01T12:00:00`).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })
   const [carregando, setCarregando] = useState(true)
@@ -128,20 +126,6 @@ export function PrincipalPage() {
 
   const nome = primeiroNome(usuario?.nome)
 
-  function selecionarMes(valor: string) {
-    setMesDigitado(valor)
-
-    if (FORMATO_MES.test(valor)) {
-      setMes(valor)
-    }
-  }
-
-  function navegarMes(deslocamento: number) {
-    const data = new Date(`${mes}-01T12:00:00Z`)
-    data.setUTCMonth(data.getUTCMonth() + deslocamento)
-    selecionarMes(data.toISOString().slice(0, 7))
-  }
-
   return (
     <>
       {carregando ? <LoadingScreen /> : null}
@@ -164,33 +148,7 @@ export function PrincipalPage() {
         <section className={styles.grade} aria-labelledby="tituloResumoMensal">
           <header className={styles.cabecalhoMensal}>
             <h2 className="cartao__titulo" id="tituloResumoMensal">Resumo mensal</h2>
-            <div className={styles.filtros}>
-              <div className={styles.navegadorMes} role="group" aria-label="Mês de referência">
-                <button type="button" aria-label="Mês anterior" disabled={mes === '0001-01'}
-                  onClick={() => navegarMes(-1)}>
-                  <Icone nome="seta-esquerda" />
-                </button>
-                <details className={styles.seletorMes}>
-                  <summary aria-label={`Escolher mês. Mês de referência: ${periodo}`}>
-                    <Icone nome="calendario" />
-                    <span aria-live="polite">{periodo.charAt(0).toUpperCase() + periodo.slice(1)}</span>
-                  </summary>
-                  <div className={styles.campoMes}>
-                    <label htmlFor="mesDashboard" className="campo__rotulo">Mês de referência</label>
-                    <input id="mesDashboard" className="entrada" type="month" placeholder="AAAA-MM"
-                      min="0001-01" max="9999-12" value={mesDigitado}
-                      onChange={(event) => selecionarMes(event.target.value)}
-                      onBlur={() => setMesDigitado(mes)} />
-                  </div>
-                </details>
-                <button type="button" aria-label="Próximo mês" disabled={mes === '9999-12'}
-                  onClick={() => navegarMes(1)}>
-                  <Icone nome="seta-direita" />
-                </button>
-              </div>
-              <button type="button" className={styles.mesAtual}
-                onClick={() => selecionarMes(chaveData(new Date()).slice(0, 7))}>Mês atual</button>
-            </div>
+            <MonthFilter mes={mes} onChange={setMes} />
           </header>
 
           <section className={styles['area-resumo']} aria-label="Entrada e saída">
@@ -209,7 +167,7 @@ export function PrincipalPage() {
             <div className="cartao__cabecalho">
               <div>
                 <h2 className="cartao__titulo">Gráfico mensal</h2>
-                <p className="cartao__descricao">Entradas e saídas por dia · {periodo}</p>
+                <p className="cartao__descricao desktop-apenas">Entradas e saídas por dia · {periodo}</p>
               </div>
 
               <div className={styles.legenda}>
@@ -227,7 +185,7 @@ export function PrincipalPage() {
             <div className="cartao__cabecalho">
               <div>
                 <h2 className="cartao__titulo">Gráfico de saída</h2>
-                <p className="cartao__descricao">Gastos por categoria · {periodo}</p>
+                <p className="cartao__descricao desktop-apenas">Gastos por categoria · {periodo}</p>
               </div>
             </div>
 
@@ -238,7 +196,7 @@ export function PrincipalPage() {
             <div className="cartao__cabecalho">
               <div>
                 <h2 className="cartao__titulo">Investimento</h2>
-                <p className="cartao__descricao">Valor investido por dia · {periodo}</p>
+                <p className="cartao__descricao desktop-apenas">Valor investido por dia · {periodo}</p>
               </div>
             </div>
 
@@ -251,7 +209,7 @@ export function PrincipalPage() {
             <div className="cartao__cabecalho">
               <div>
                 <h2 className="cartao__titulo">Últimas transações</h2>
-                <p className="cartao__descricao">Movimentações mais recentes</p>
+                <p className="cartao__descricao desktop-apenas">Movimentações mais recentes</p>
               </div>
 
               <Link to="/historico" className={styles['ver-tudo']}>
@@ -262,7 +220,7 @@ export function PrincipalPage() {
 
             {ultimas.length === 0 ? (
               <p className={styles.vazio}>
-                Nenhuma transação neste mês. Clique em <strong>Nova transação</strong> para começar.
+                Nenhuma transação neste mês.<span className="desktop-apenas"> Clique em <strong>Nova transação</strong> para começar.</span>
               </p>
             ) : (
               <ul className={styles.lista}>

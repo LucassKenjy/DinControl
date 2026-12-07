@@ -3,17 +3,8 @@
 ===================================================== */
 
 .filtros {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    gap: 12px;
-
     margin-bottom: 20px;
-    padding: 16px 18px;
-}
-
-.filtros :global(.campo) {
-    min-width: 180px;
+    padding: 16px;
 }
 
 
@@ -219,11 +210,6 @@
 }
 
 @media (max-width: 640px) {
-    .filtros :global(.campo) {
-        flex: 1;
-        min-width: 140px;
-    }
-
     .lista-compras {
         grid-template-columns: minmax(0, 1fr);
     }
@@ -234,5 +220,16 @@
 
     .vazio-mes {
         padding: 8px 16px 24px;
+    }
+}
+
+@media (max-width: 560px) {
+    .filtros {
+        margin-bottom: 12px;
+        padding: 12px;
+    }
+
+    .indicador {
+        padding: 10px 14px;
     }
 }

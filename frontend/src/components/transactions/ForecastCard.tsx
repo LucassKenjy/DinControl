@@ -36,7 +36,7 @@ export function ForecastCard({ previsao, className }: ForecastCardProps) {
       <div className="cartao__cabecalho">
         <div>
           <h2 className="cartao__titulo" id="tituloPrevisao">Previsão para {periodo}</h2>
-          <p className="cartao__descricao">
+          <p className="cartao__descricao desktop-apenas">
             Saldo em conta com as entradas automáticas e as parcelas que já vão vencer
           </p>
         </div>
@@ -51,7 +51,7 @@ export function ForecastCard({ previsao, className }: ForecastCardProps) {
         <div className={styles.numero}>
           <span className={styles.rotulo}>Saídas já programadas</span>
           <strong className="numero texto-saida" id="previsaoSaidas">{formatarMoeda(previsao.saidas)}</strong>
-          <span className={styles.detalhe}>
+          <span className={`${styles.detalhe}${previsao.quantidadeParcelas === 0 ? " desktop-apenas" : ""}`}>
             {previsao.quantidadeParcelas === 0
               ? 'Nenhuma parcela'
               : `${formatarMoeda(previsao.parcelas)} em ${previsao.quantidadeParcelas === 1 ? '1 parcela' : `${previsao.quantidadeParcelas} parcelas`}`}
@@ -69,8 +69,7 @@ export function ForecastCard({ previsao, className }: ForecastCardProps) {
 
       {previsao.itens.length === 0 ? (
         <p className={styles.vazio}>
-          Nada programado para {periodo} ainda. Cadastre suas entradas automáticas na aba <strong>Entradas</strong> e
-          as compras parceladas na aba <strong>Saídas</strong>.
+          Nada programado.<span className="desktop-apenas"> Cadastre entradas automáticas em <strong>Entradas</strong> e compras parceladas em <strong>Saídas</strong>.</span>
         </p>
       ) : (
         <ul className={styles.lista} id="listaPrevisao">

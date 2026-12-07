@@ -305,7 +305,24 @@
     }
 
     .principal {
-        padding-top: 22px;
+        padding-top: 16px;
+    }
+
+    .cabecalho-conteudo {
+        height: 56px;
+    }
+
+    .cabecalho-pagina {
+        gap: 10px;
+        margin-bottom: 16px;
+    }
+
+    .subtitulo {
+        display: none;
+    }
+
+    .principal :global(.cartao__cabecalho) {
+        margin-bottom: 12px;
     }
 
     .titulo {

@@ -556,6 +556,10 @@ select.entrada option {
 }
 
 @media (max-width: 560px) {
+    .desktop-apenas {
+        display: none;
+    }
+
     .cartao {
         padding: 18px;
     }
