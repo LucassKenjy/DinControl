@@ -564,3 +564,49 @@ select.entrada option {
         padding: 18px;
     }
 }
+
+
+/* =====================================================
+   IMPRESSÃO
+   Fundo branco e texto escuro ao imprimir ou salvar em
+   PDF (usado pelo relatório do mês). Cabeçalho, menu e
+   avisos não vão para o papel.
+===================================================== */
+
+@media print {
+    :root {
+        --fundo: #ffffff;
+        --superficie: #ffffff;
+        --superficie-forte: #ffffff;
+        --superficie-elevada: #ffffff;
+        --borda: #d8dfee;
+        --borda-forte: #b9c3da;
+        --texto: #0b1530;
+        --texto-suave: #3d4966;
+        --texto-fraco: #5b6785;
+        --entrada: #15803d;
+        --saida: #c81e33;
+        --sombra: none;
+    }
+
+    @page {
+        margin: 14mm;
+    }
+
+    body {
+        background: #ffffff;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+
+    header,
+    [role="status"] {
+        display: none !important;
+    }
+
+    .cartao {
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+        box-shadow: none;
+    }
+}

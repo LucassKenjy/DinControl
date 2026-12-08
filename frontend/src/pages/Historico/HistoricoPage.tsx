@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import styles from './HistoricoPage.module.css'
 import { AppLayout } from '../../components/layout/AppLayout'
 import { LoadingScreen } from '../../components/layout/LoadingScreen'
+import { Icone } from '../../components/ui/Icone'
 import { HistoryFilters } from '../../components/transactions/HistoryFilters'
 import type { HistoryFiltersValue } from '../../components/transactions/HistoryFilters'
 import { TransactionHistory } from '../../components/transactions/TransactionHistory'
@@ -96,6 +98,11 @@ export function HistoricoPage() {
 
   const vazio = !erroCarregamento && transacoesFiltradas.length === 0
 
+  // O filtro de mês não tem ano: o relatório abre o mês escolhido no ano atual
+  const mesRelatorio = `${new Date().getFullYear()}-${String(
+    (filtros.mes === 'todos' ? new Date().getMonth() : Number(filtros.mes)) + 1,
+  ).padStart(2, '0')}`
+
   return (
     <>
       {carregando ? <LoadingScreen /> : null}
@@ -104,12 +111,18 @@ export function HistoricoPage() {
         titulo="Histórico"
         subtitulo="Todas as suas movimentações, organizadas por dia."
         acoes={
-          <HistoryFilters
-            className={styles.filtros}
-            valor={filtros}
-            categoriasDisponiveis={categoriasDisponiveis}
-            onChange={setFiltros}
-          />
+          <>
+            <HistoryFilters
+              className={styles.filtros}
+              valor={filtros}
+              categoriasDisponiveis={categoriasDisponiveis}
+              onChange={setFiltros}
+            />
+            <Link to={`/historico/relatorio?mes=${mesRelatorio}`} className="botao botao--primario" id="abrirRelatorio">
+              <Icone nome="nota" />
+              Relatório do mês
+            </Link>
+          </>
         }
       >
         <section className={styles.resumo} aria-label="Resumo do período">

@@ -7,6 +7,7 @@ import { RedefinirPage } from './pages/Redefinir/RedefinirPage'
 import { RedefinirSenhaPage } from './pages/RedefinirSenha/RedefinirSenhaPage'
 import { PrincipalPage } from './pages/Principal/PrincipalPage'
 import { HistoricoPage } from './pages/Historico/HistoricoPage'
+import { RelatorioPage } from './pages/Relatorio/RelatorioPage'
 import { SaidasPage } from './pages/Saidas/SaidasPage'
 import { EntradasPage } from './pages/Entradas/EntradasPage'
 import { PerfilPage } from './pages/Perfil/PerfilPage'
@@ -28,6 +29,7 @@ function App() {
           <Route element={<ProtectedRoute />}>
             <Route path="/principal" element={<PrincipalPage />} />
             <Route path="/historico" element={<HistoricoPage />} />
+            <Route path="/historico/relatorio" element={<RelatorioPage />} />
             <Route path="/entradas" element={<EntradasPage />} />
             <Route path="/saidas" element={<SaidasPage />} />
             <Route path="/perfil" element={<PerfilPage />} />
